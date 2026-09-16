@@ -1,0 +1,33 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+
+export const REPORT_SUBMISSION_STATUSES = [
+  'pending',
+  'submitted',
+  'in_review',
+  'returned',
+  'approved',
+] as const;
+
+export class ListReportSubmissionsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  reportCycleId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  teacherId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  classroomId?: string;
+
+  @ApiPropertyOptional({ enum: REPORT_SUBMISSION_STATUSES })
+  @IsOptional()
+  @IsIn(REPORT_SUBMISSION_STATUSES)
+  status?: (typeof REPORT_SUBMISSION_STATUSES)[number];
+}
