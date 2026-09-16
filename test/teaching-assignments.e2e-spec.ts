@@ -1,0 +1,191 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import request from 'supertest';
+import { App } from 'supertest/types';
+import { AppModule } from '../src/app.module';
+import { validationExceptionFactory } from '../src/common/validation-exception.factory';
+
+const COORDINATOR_EMAIL = 'coordenador@escola-piloto.dev';
+const COORDINATOR_PASSWORD = 'coordinator123';
+const TEACHER_EMAIL = 'professor@escola-piloto.dev';
+const TEACHER_PASSWORD = 'teacher123';
+
+interface DataBody<T> {
+  data: T;
+  meta: unknown;
+}
+
+interface IdResource {
+  id: string;
+}
+
+async function login(
+  app: INestApplication<App>,
+  email: string,
+  password: string,
+): Promise<string> {
+  const response = await request(app.getHttpServer())
+    .post('/auth/login')
+    .send({ email, password })
+    .expect(201);
+  return (response.body as DataBody<{ accessToken: string }>).data.accessToken;
+}
+
+describe('TeacherAssignment + Enrollment + MyClassrooms (e2e)', () => {
+  let app: INestApplication<App>;
+  let coordinatorToken: string;
+  let teacherToken: string;
+
+  beforeAll(async () => {
+    const moduleFixture: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    app = moduleFixture.createNestApplication();
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        transform: true,
+        exceptionFactory: validationExceptionFactory,
+      }),
+    );
+    await app.init();
+
+    coordinatorToken = await login(
+      app,
+      COORDINATOR_EMAIL,
+      COORDINATOR_PASSWORD,
+    );
+    teacherToken = await login(app, TEACHER_EMAIL, TEACHER_PASSWORD);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  async function createAcademicYear(): Promise<string> {
+    const response = await request(app.getHttpServer())
+      .post('/academic-years')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ year: 2030, startDate: '2030-02-01', endDate: '2030-12-15' })
+      .expect(201);
+    return (response.body as DataBody<IdResource>).data.id;
+  }
+
+  async function createClassroom(
+    academicYearId: string,
+    name: string,
+  ): Promise<string> {
+    const response = await request(app.getHttpServer())
+      .post('/classrooms')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ name, academicYearId })
+      .expect(201);
+    return (response.body as DataBody<IdResource>).data.id;
+  }
+
+  async function createStudent(name: string): Promise<string> {
+    const response = await request(app.getHttpServer())
+      .post('/students')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ name, dateOfBirth: '2019-01-01' })
+      .expect(201);
+    return (response.body as DataBody<IdResource>).data.id;
+  }
+
+  async function getTeacherUserId(): Promise<string> {
+    const response = await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${teacherToken}`)
+      .expect(200);
+    return (response.body as DataBody<{ userId: string }>).data.userId;
+  }
+
+  it('lets an assigned teacher see only students enrolled in their own classroom', async () => {
+    const academicYearId = await createAcademicYear();
+    const assignedClassroomId = await createClassroom(
+      academicYearId,
+      'Turma Atribuída',
+    );
+    const otherClassroomId = await createClassroom(
+      academicYearId,
+      'Turma Não Atribuída',
+    );
+    const studentId = await createStudent('Aluno da Turma Atribuída');
+    const teacherId = await getTeacherUserId();
+
+    await request(app.getHttpServer())
+      .post('/teacher-assignments')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ teacherId, classroomId: assignedClassroomId })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .post('/enrollments')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({
+        studentId,
+        classroomId: assignedClassroomId,
+        startDate: '2030-02-01',
+      })
+      .expect(201);
+
+    const myClassroomsResponse = await request(app.getHttpServer())
+      .get('/my-classrooms')
+      .set('Authorization', `Bearer ${teacherToken}`)
+      .expect(200);
+    const myClassrooms = (myClassroomsResponse.body as DataBody<IdResource[]>)
+      .data;
+    expect(
+      myClassrooms.some((classroom) => classroom.id === assignedClassroomId),
+    ).toBe(true);
+    expect(
+      myClassrooms.some((classroom) => classroom.id === otherClassroomId),
+    ).toBe(false);
+
+    const studentsResponse = await request(app.getHttpServer())
+      .get(`/my-classrooms/${assignedClassroomId}/students`)
+      .set('Authorization', `Bearer ${teacherToken}`)
+      .expect(200);
+    const students = (studentsResponse.body as DataBody<IdResource[]>).data;
+    expect(students.some((student) => student.id === studentId)).toBe(true);
+
+    await request(app.getHttpServer())
+      .get(`/my-classrooms/${otherClassroomId}/students`)
+      .set('Authorization', `Bearer ${teacherToken}`)
+      .expect(404);
+  });
+
+  it('denies a coordinator-only teacher-assignments write to a non-coordinator', async () => {
+    await request(app.getHttpServer())
+      .post('/teacher-assignments')
+      .set('Authorization', `Bearer ${teacherToken}`)
+      .send({
+        teacherId: '00000000-0000-0000-0000-000000000000',
+        classroomId: '00000000-0000-0000-0000-000000000000',
+      })
+      .expect(403);
+  });
+
+  it('rejects assigning a non-teacher user as a classroom teacher', async () => {
+    const academicYearId = await createAcademicYear();
+    const classroomId = await createClassroom(
+      academicYearId,
+      'Turma Sem Professor Válido',
+    );
+
+    const coordinatorMe = await request(app.getHttpServer())
+      .get('/auth/me')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .expect(200);
+    const coordinatorUserId = (
+      coordinatorMe.body as DataBody<{ userId: string }>
+    ).data.userId;
+
+    await request(app.getHttpServer())
+      .post('/teacher-assignments')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ teacherId: coordinatorUserId, classroomId })
+      .expect(404);
+  });
+});
