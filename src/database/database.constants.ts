@@ -1,0 +1,2 @@
+export const DATABASE_CONNECTION = Symbol('DATABASE_CONNECTION');
+export const POSTGRES_CLIENT = Symbol('POSTGRES_CLIENT');

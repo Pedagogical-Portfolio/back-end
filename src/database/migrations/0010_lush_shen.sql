@@ -1,0 +1,1 @@
+ALTER TABLE "pedagogical_record_competencies" ADD COLUMN "development_level" text;

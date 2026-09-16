@@ -1,0 +1,2 @@
+ALTER TABLE "classrooms" ADD COLUMN "school_id" uuid NOT NULL;--> statement-breakpoint
+ALTER TABLE "classrooms" ADD CONSTRAINT "classrooms_school_id_schools_id_fk" FOREIGN KEY ("school_id") REFERENCES "public"."schools"("id") ON DELETE no action ON UPDATE no action;

@@ -1,0 +1,1 @@
+ALTER TABLE "error_logs" ADD COLUMN "status" text DEFAULT 'open' NOT NULL;

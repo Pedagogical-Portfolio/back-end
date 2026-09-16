@@ -1,0 +1,1 @@
+ALTER TABLE "system_settings" ADD COLUMN "created_at" timestamp DEFAULT now() NOT NULL;
