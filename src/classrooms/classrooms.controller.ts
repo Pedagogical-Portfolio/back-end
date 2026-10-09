@@ -20,9 +20,6 @@ import { ClassroomsService } from './classrooms.service';
 import { CreateClassroomDto } from './dto/create-classroom.dto';
 import { UpdateClassroomDto } from './dto/update-classroom.dto';
 
-// Só o Coordenador cria/gerencia turmas (seção 2.1). Acesso de leitura do
-// Professor às suas próprias turmas fica para quando TeacherAssignment
-// existir.
 @ApiTags('Classrooms')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -38,12 +35,6 @@ export class ClassroomsController {
     return this.classroomsService.create(schoolId, dto);
   }
 
-  // Leitura também liberada pro Diretor: ele pode criar evento de calendário
-  // pra qualquer turma (seção "Permissões" do Calendário) e precisa listar
-  // as turmas pra escolher. E pro Pedagogo: a tela de relatórios por turma
-  // (ClassroomReportsPage) precisa do nome de cada turma pra agrupar —
-  // só isso, escrita continua exclusiva do Coordenador (@Roles de método
-  // sobrepõe o da classe).
   @ApiOperation({ summary: 'Lista as turmas da escola' })
   @Roles('coordinator', 'principal', 'pedagogue')
   @Get()

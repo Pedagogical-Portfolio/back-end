@@ -17,8 +17,6 @@ export class CreateClassroomDto {
   @IsUUID()
   academicYearId: string;
 
-  // Nem toda turma precisa do Relatório Diário (mais relevante pra
-  // berçário/maternal) — toggle manual do Coordenador por turma.
   @ApiPropertyOptional({ default: false })
   @IsOptional()
   @IsBoolean()
