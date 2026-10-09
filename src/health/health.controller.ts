@@ -1,9 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
-// Endpoint de health-check desde o dia 1 (seção 7.2/7.3) — mitiga o cold
-// start do free tier de hospedagem e é pré-requisito de praticamente todo
-// provedor para health-checks automáticos.
+// Mitiga o cold start do plano gratuito e serve os health checks do provedor.
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {
