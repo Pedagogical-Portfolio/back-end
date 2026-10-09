@@ -8,8 +8,11 @@ import { TeacherAssignmentRepository } from '../database/repositories/teacherAss
 import {
   EnrollmentRepository,
   type Enrollment,
+  type EnrollmentStart,
 } from '../database/repositories/enrollment.repository';
 import { CalendarEventRepository } from '../database/repositories/calendarEvent.repository';
+import { AcademicTermRepository } from '../database/repositories/academicTerm.repository';
+import { AcademicYearRepository } from '../database/repositories/academicYear.repository';
 import { assertFound } from '../common/utils/assert-found.util';
 import { todayDateString } from '../common/utils/today-date.util';
 import {
@@ -109,10 +112,48 @@ function datesBetween(from: string, to: string): string[] {
   return dates;
 }
 
-function isEnrolledOn(enrollment: Enrollment, date: string): boolean {
-  const start = enrollment.startDate.toISOString().slice(0, 10);
-  const end = enrollment.endDate?.toISOString().slice(0, 10) ?? null;
-  return start <= date && (end === null || end >= date);
+export interface AttendanceEligibility {
+  studentId: string;
+  from: string;
+  to: string | null;
+}
+
+function toDateOnly(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+// Retroativo desde o início do ano letivo da turma, salvo quando o aluno veio de outra turma no mesmo ano (aí vale a data da matrícula atual).
+export function buildAttendanceEligibility(
+  classroomEnrollments: Enrollment[],
+  otherEnrollments: EnrollmentStart[],
+  yearStart: string,
+): AttendanceEligibility[] {
+  return classroomEnrollments.map((enrollment) => {
+    const start = toDateOnly(enrollment.startDate);
+    const cameFromAnotherClassroom = otherEnrollments.some((other) => {
+      const otherStart = toDateOnly(other.startDate);
+      return (
+        other.studentId === enrollment.studentId &&
+        other.classroomId !== enrollment.classroomId &&
+        otherStart >= yearStart &&
+        otherStart < start
+      );
+    });
+    return {
+      studentId: enrollment.studentId,
+      from: cameFromAnotherClassroom || start < yearStart ? start : yearStart,
+      to: enrollment.endDate ? toDateOnly(enrollment.endDate) : null,
+    };
+  });
+}
+
+export function eligibleStudentIdsOn(
+  eligibility: AttendanceEligibility[],
+  date: string,
+): string[] {
+  return eligibility
+    .filter(({ from, to }) => from <= date && (to === null || to >= date))
+    .map(({ studentId }) => studentId);
 }
 
 @Injectable()
@@ -123,7 +164,46 @@ export class AttendanceService {
     private readonly teacherAssignmentRepository: TeacherAssignmentRepository,
     private readonly enrollmentRepository: EnrollmentRepository,
     private readonly calendarEventRepository: CalendarEventRepository,
+    private readonly academicTermRepository: AcademicTermRepository,
+    private readonly academicYearRepository: AcademicYearRepository,
   ) {}
+
+  private async loadAttendanceEligibility(
+    schoolId: string,
+    classroomId: string,
+  ): Promise<AttendanceEligibility[]> {
+    const classroom = assertFound(
+      await this.classroomRepository.findByIdInSchool(schoolId, classroomId),
+      'Turma não encontrada',
+    );
+    const [classroomEnrollments, terms, academicYear] = await Promise.all([
+      this.enrollmentRepository.findActiveByClassroom(schoolId, classroomId),
+      this.academicTermRepository.findByAcademicYear(
+        schoolId,
+        classroom.academicYearId,
+      ),
+      this.academicYearRepository.findByIdInSchool(
+        schoolId,
+        classroom.academicYearId,
+      ),
+    ]);
+    const otherEnrollments =
+      await this.enrollmentRepository.findEnrollmentStartsForStudents(
+        schoolId,
+        classroomEnrollments.map((enrollment) => enrollment.studentId),
+      );
+    const termStarts = terms.map((term) => toDateOnly(term.startDate)).sort();
+    const yearStart =
+      termStarts[0] ??
+      toDateOnly(
+        assertFound(academicYear, 'Ciclo letivo não encontrado').startDate,
+      );
+    return buildAttendanceEligibility(
+      classroomEnrollments,
+      otherEnrollments,
+      yearStart,
+    );
+  }
 
   private async assertReadableClassroom(
     schoolId: string,
@@ -189,12 +269,8 @@ export class AttendanceService {
   ): Promise<DailyAttendanceView> {
     await this.assertReadableClassroom(schoolId, user, classroomId);
 
-    const [activeEnrollments, records, exceptions] = await Promise.all([
-      this.enrollmentRepository.findActiveByClassroomOnDate(
-        schoolId,
-        classroomId,
-        date,
-      ),
+    const [eligibility, records, exceptions] = await Promise.all([
+      this.loadAttendanceEligibility(schoolId, classroomId),
       this.attendanceRecordRepository.findManyForClassroomOnDate(
         schoolId,
         classroomId,
@@ -211,9 +287,7 @@ export class AttendanceService {
       classroomId,
       date,
       confirmedAt: confirmedAt ? confirmedAt.toISOString() : null,
-      activeStudentIds: activeEnrollments.map(
-        (enrollment) => enrollment.studentId,
-      ),
+      activeStudentIds: eligibleStudentIdsOn(eligibility, date),
       records,
       schoolDay: classifyDay(date, exceptions),
     };
@@ -232,14 +306,12 @@ export class AttendanceService {
     }
     await this.assertWritableClassroom(schoolId, teacherId, dto.classroomId);
 
-    const activeEnrollments =
-      await this.enrollmentRepository.findActiveByClassroomOnDate(
-        schoolId,
-        dto.classroomId,
-        dto.date,
-      );
+    const eligibility = await this.loadAttendanceEligibility(
+      schoolId,
+      dto.classroomId,
+    );
     const activeStudentIds = new Set(
-      activeEnrollments.map((enrollment) => enrollment.studentId),
+      eligibleStudentIdsOn(eligibility, dto.date),
     );
     const invalidStudentIds = dto.items
       .map((item) => item.studentId)
@@ -314,7 +386,7 @@ export class AttendanceService {
     const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
     const to = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
 
-    const [records, exceptions, enrollments] = await Promise.all([
+    const [records, exceptions, eligibility] = await Promise.all([
       this.attendanceRecordRepository.findManyForClassroomInRange(
         schoolId,
         classroomId,
@@ -322,12 +394,7 @@ export class AttendanceService {
         to,
       ),
       this.findCalendarExceptionsInRange(schoolId, from, to),
-      this.enrollmentRepository.findActiveByClassroomInRange(
-        schoolId,
-        classroomId,
-        from,
-        to,
-      ),
+      this.loadAttendanceEligibility(schoolId, classroomId),
     ]);
 
     const recordedStudentIdsByDate = new Map<string, Set<string>>();
@@ -340,9 +407,7 @@ export class AttendanceService {
     const today = todayDateString();
     const days = datesBetween(from, to).map((date): MonthlyDayView => {
       const classification = classifyDay(date, exceptions);
-      const enrolledIds = enrollments
-        .filter((enrollment) => isEnrolledOn(enrollment, date))
-        .map((enrollment) => enrollment.studentId);
+      const enrolledIds = eligibleStudentIdsOn(eligibility, date);
       const recorded = recordedStudentIdsByDate.get(date) ?? new Set<string>();
       const recordedCount = enrolledIds.filter((studentId) =>
         recorded.has(studentId),
