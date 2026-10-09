@@ -30,12 +30,21 @@ function extractAuditableItems(result: unknown): unknown[] {
   return Array.isArray(candidate) ? candidate : [candidate];
 }
 
-function extractEntityId(item: unknown, request: AuditableRequest): string {
+// null (nunca um sentinela tipo 'unknown') quando a ação não resulta numa
+// entidade única identificável — ex.: Attendance.saveDaily (upsert em lote,
+// resposta é uma view agregada, não a entidade). A coluna é uuid: gravar um
+// texto arbitrário aqui derrubava a query inteira (e com ela, silenciosamente,
+// a auditoria dessa ação — nunca chegava a lançar pro
+// chamador porque o catch em `intercept` só loga).
+function extractEntityId(
+  item: unknown,
+  request: AuditableRequest,
+): string | null {
   if (isRecord(item) && typeof item.id === 'string') {
     return item.id;
   }
   const paramId: unknown = request.params.id;
-  return typeof paramId === 'string' ? paramId : 'unknown';
+  return typeof paramId === 'string' ? paramId : null;
 }
 
 // Structural summary only — field names, never values (seção 2.8.1).

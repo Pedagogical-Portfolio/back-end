@@ -169,6 +169,13 @@
       "when": 1789872004432,
       "tag": "0023_modern_king_cobra",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1790116791156,
+      "tag": "0024_watery_the_hunter",
+      "breakpoints": true
     }
   ]
 }

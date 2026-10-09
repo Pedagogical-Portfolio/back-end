@@ -128,6 +128,36 @@ describe('AuditInterceptor', () => {
       });
   });
 
+  it('records entityId as null (never an invalid uuid sentinel) when no id can be resolved', (done) => {
+    jest.spyOn(reflector, 'get').mockReturnValue({
+      action: 'Attendance.saveDaily',
+      entity: 'AttendanceRecord',
+    });
+    const request = {
+      user: { userId: 'teacher-1' },
+      method: 'POST',
+      params: {},
+      body: { classroomId: 'classroom-1', date: '2026-01-01', items: [] },
+      requestId: 'req-4',
+    };
+
+    interceptor
+      .intercept(
+        createContext(request),
+        handlerFor({
+          classroomId: 'classroom-1',
+          date: '2026-01-01',
+          records: [],
+        }),
+      )
+      .subscribe(() => {
+        expect(auditLogRepository.create).toHaveBeenCalledWith(
+          expect.objectContaining({ entityId: null }),
+        );
+        done();
+      });
+  });
+
   it('does not record anything when there is no authenticated user', (done) => {
     jest
       .spyOn(reflector, 'get')
