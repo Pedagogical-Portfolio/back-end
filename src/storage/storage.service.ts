@@ -15,11 +15,7 @@ interface StorageBackend {
   lerArquivo(key: string): Promise<Buffer>;
 }
 
-// Grava em disco local — só serve pra desenvolvimento (DEMO.md, seed).
-// Disco de host não é permanente na maioria das camadas gratuitas de
-// produção, por isso StorageService nunca escolhe este backend sozinho
-// quando as variáveis do Supabase Storage estão configuradas (ver
-// SupabaseStorageBackend abaixo e .env.example).
+// Só para desenvolvimento: disco de host não é permanente na maioria das camadas gratuitas.
 class LocalDiskBackend implements StorageBackend {
   private readonly rootDir: string;
 
@@ -30,12 +26,7 @@ class LocalDiskBackend implements StorageBackend {
     );
   }
 
-  // `key` nunca deve ser construída com dado bruto de cliente (ex.: o
-  // filename original de um upload) — mesmo assim, essa validação é a
-  // última linha de defesa: resolve o caminho e recusa qualquer resultado
-  // que escape de `rootDir` (ex.: `key` contendo `../../etc/passwd`), que
-  // de outra forma seria uma escrita/leitura arbitrária de arquivo no
-  // servidor. Nunca depende de quem chama ter sanitizado a chave direito.
+  // Última linha de defesa contra path traversal: recusa caminho fora de rootDir.
   private resolveWithinRoot(key: string): string {
     const fullPath = resolve(this.rootDir, key);
     const rootWithSeparator = this.rootDir.endsWith(sep)
@@ -58,17 +49,9 @@ class LocalDiskBackend implements StorageBackend {
   }
 }
 
-// Grava num bucket do Supabase Storage — backend de produção, escolhido
-// automaticamente quando SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY existem.
-// A service role key nunca deve ir pro frontend nem pra nenhuma rota
-// pública: só o backend fala com o Supabase Storage, sempre por trás de
-// uploadArquivo()/lerArquivo() — o mesmo contrato do backend em disco.
+// Escolhido quando SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY existem; a service role key nunca vai ao frontend.
 class SupabaseStorageBackend implements StorageBackend {
-  // ReturnType em vez do tipo SupabaseClient exportado pela lib: os
-  // parâmetros de tipo genérico default de createClient() e do alias
-  // SupabaseClient divergem sutilmente entre si na versão instalada,
-  // gerando um erro de tipo "unsafe assignment" que não existe de fato —
-  // ReturnType elimina essa divergência sem precisar de type assertion.
+  // ReturnType evita a divergência de genéricos entre createClient() e SupabaseClient na versão instalada.
   private readonly client: ReturnType<typeof createClient>;
   private readonly bucket: string;
 
@@ -101,11 +84,6 @@ class SupabaseStorageBackend implements StorageBackend {
   }
 }
 
-// Interface própria de armazenamento (CLAUDE.md, "Regras de negócio
-// críticas"): nenhum código de domínio chama SDK de storage diretamente,
-// só uploadArquivo()/lerArquivo()/obterUrlAssinada() — o que muda entre
-// disco local (desenvolvimento) e Supabase Storage (produção) fica
-// inteiramente contido neste arquivo, escolhido uma vez na construção.
 @Injectable()
 export class StorageService {
   private readonly backend: StorageBackend;
@@ -125,9 +103,7 @@ export class StorageService {
         : new LocalDiskBackend(configService);
   }
 
-  // Devolve o caminho a persistir no banco — nunca uma URL: URLs assinadas
-  // expiram, então a de leitura é sempre gerada sob demanda por
-  // obterUrlAssinada().
+  // Devolve o caminho, nunca URL (URLs assinadas expiram).
   async uploadArquivo(key: string, file: StoredFileInput): Promise<string> {
     await this.backend.uploadArquivo(key, file);
     return key;
@@ -137,10 +113,7 @@ export class StorageService {
     return this.backend.lerArquivo(key);
   }
 
-  // A "assinatura" aqui é a própria rota autenticada do backend (ex.:
-  // GET /report-submissions/:id/file), que já valida autor/Diretor/
-  // Coordenador antes de chamar lerArquivo() — vale pros dois backends,
-  // já que nenhum dos dois expõe uma URL pública de leitura direta.
+  // A "assinatura" é a própria rota autenticada do backend, que valida o acesso antes de lerArquivo().
   obterUrlAssinada(reportSubmissionId: string): string {
     return `/report-submissions/${reportSubmissionId}/file`;
   }

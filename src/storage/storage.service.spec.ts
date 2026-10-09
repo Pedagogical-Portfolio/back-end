@@ -13,9 +13,6 @@ describe('StorageService (disco local — path traversal)', () => {
   let service: StorageService;
 
   beforeEach(() => {
-    // SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY de propósito ausentes (ou
-    // undefined) — é essa ausência que faz o StorageService escolher o
-    // backend de disco local, testado aqui.
     const configService = {
       get: (key: string) =>
         key === 'STORAGE_LOCAL_DIR' ? TEST_ROOT : undefined,
@@ -39,11 +36,6 @@ describe('StorageService (disco local — path traversal)', () => {
     expect(read.toString()).toBe('conteudo');
   });
 
-  // Uma `key` só deveria ser montada com dado gerado pelo servidor (id +
-  // timestamp), nunca com o filename bruto de um upload — mas a checagem
-  // aqui é a última linha de defesa: mesmo que um chamador esqueça disso,
-  // uma key tentando escapar de `rootDir` é sempre rejeitada, nunca
-  // silenciosamente escrita/lida fora da pasta de armazenamento.
   it('refuses to write outside the storage root even with a traversal key', async () => {
     await expect(
       service.uploadArquivo('../../outside.txt', {
@@ -89,9 +81,6 @@ describe('StorageService (Supabase Storage — escolhido quando configurado)', (
     return new StorageService(configService);
   }
 
-  // A presença sozinha das duas variáveis (URL + service role key) já é o
-  // sinal usado pra trocar de backend — não precisa de nenhuma flag extra
-  // tipo STORAGE_DRIVER=supabase.
   it('uploads through the Supabase Storage client instead of touching disk', async () => {
     uploadMock.mockResolvedValue({ error: null });
     const service = buildService('meu-bucket');
@@ -110,8 +99,6 @@ describe('StorageService (Supabase Storage — escolhido quando configurado)', (
     );
   });
 
-  // Sem SUPABASE_STORAGE_BUCKET explícito, cai num nome padrão em vez de
-  // subir pra um bucket undefined/vazio.
   it('falls back to a default bucket name when none is configured', async () => {
     uploadMock.mockResolvedValue({ error: null });
     const service = buildService(undefined);
@@ -126,10 +113,7 @@ describe('StorageService (Supabase Storage — escolhido quando configurado)', (
   });
 
   it('reads a file back as a Buffer from the Supabase Storage client', async () => {
-    // TextEncoder produz um ArrayBuffer isolado, do tamanho exato do
-    // conteúdo — Buffer.from(str).buffer, ao contrário, expõe o pool
-    // interno inteiro do Node (8 KB, com lixo de outras alocações), o que
-    // fazia esse mock devolver muito mais bytes do que "conteudo".
+    // TextEncoder: Buffer.from(str).buffer expõe o pool interno do Node (8 KB).
     downloadMock.mockResolvedValue({
       data: {
         arrayBuffer: () =>
