@@ -19,9 +19,6 @@ import { ToggleStatusDto } from '../common/dto/toggle-status.dto';
 import { PedagoguesService } from './pedagogues.service';
 import { CreatePedagogueDto } from './dto/create-pedagogue.dto';
 
-// Só o Coordenador cria/gerencia Pedagogos da própria escola — mesmo
-// padrão de TeachersController (criação direta, senha temporária + troca
-// obrigatória).
 @ApiTags('Pedagogues')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

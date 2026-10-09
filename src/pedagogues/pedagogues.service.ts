@@ -8,7 +8,7 @@ import { createStaffAccount } from '../common/utils/create-staff-account.util';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { CreatePedagogueDto } from './dto/create-pedagogue.dto';
 
-// Projeção pública do usuário — nunca expõe passwordHash.
+// Projeção explícita: nunca expõe passwordHash.
 export interface PublicPedagogue {
   id: string;
   name: string;
@@ -35,11 +35,6 @@ function toPublicPedagogue(user: User): PublicPedagogue {
   };
 }
 
-// Pedagogo nasce direto pelo Coordenador da própria escola — mesmo fluxo
-// de Professor: senha temporária gerada (nome+telefone) + troca
-// obrigatória no primeiro login. Vê e aprova/devolve os relatórios de
-// todas as turmas/professores da escola (RBAC em ReportSubmissionsController/
-// ReportCyclesController), nunca gerencia a escola em si.
 @Injectable()
 export class PedagoguesService {
   constructor(private readonly userRepository: UserRepository) {}
@@ -79,8 +74,7 @@ export class PedagoguesService {
     return { ...result, data: result.data.map(toPublicPedagogue) };
   }
 
-  // Confere tenant manualmente (UserRepository não é TenantScopedRepository
-  // — mesmo motivo/comentário de TeachersService.toggleStatus).
+  // Confere o tenant à mão: UserRepository não é TenantScopedRepository.
   async toggleStatus(
     schoolId: string,
     id: string,
