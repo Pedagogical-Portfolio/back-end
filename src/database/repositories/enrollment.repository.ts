@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNull, lte, or, type SQL } from 'drizzle-orm';
 import { TenantScopedRepository } from './tenant-scoped.repository';
 import { enrollments } from '../schema';
 import type { DrizzleDatabase } from '../database.types';
@@ -95,6 +95,57 @@ export class EnrollmentRepository extends TenantScopedRepository<
       pageSize: 100,
     });
     return result.data;
+  }
+
+  // Matrícula ativa numa data ESPECÍFICA (não "hoje") — usado pela Chamada
+  // (Frequência): a data pode ser qualquer dia letivo passado, e um aluno
+  // matriculado a partir do meio do período não deveria aparecer nas
+  // chamadas anteriores à própria matrícula. Diferente de
+  // findActiveByClassroom (que só olha o status atual, sempre "agora").
+  async findActiveByClassroomOnDate(
+    schoolId: string,
+    classroomId: string,
+    date: string,
+  ): Promise<Enrollment[]> {
+    const dayStart = new Date(`${date}T00:00:00.000Z`);
+    const dayEnd = new Date(`${date}T23:59:59.999Z`);
+    const result = await this.findMany({
+      where: and(
+        eq(enrollments.schoolId, schoolId),
+        eq(enrollments.classroomId, classroomId),
+        eq(enrollments.status, 'active'),
+        lte(enrollments.startDate, dayEnd),
+        or(isNull(enrollments.endDate), gte(enrollments.endDate, dayStart)),
+      ),
+      pageSize: 100,
+    });
+    return result.data;
+  }
+
+  // Toda matrícula ativa que toca [from, to] — a Frequência do mês avalia
+  // "quem estava matriculado em cada dia" em memória com uma consulta só,
+  // em vez de uma findActiveByClassroomOnDate por dia do mês.
+  async findActiveByClassroomInRange(
+    schoolId: string,
+    classroomId: string,
+    from: string,
+    to: string,
+  ): Promise<Enrollment[]> {
+    return this.db
+      .select()
+      .from(enrollments)
+      .where(
+        and(
+          eq(enrollments.schoolId, schoolId),
+          eq(enrollments.classroomId, classroomId),
+          eq(enrollments.status, 'active'),
+          lte(enrollments.startDate, new Date(`${to}T23:59:59.999Z`)),
+          or(
+            isNull(enrollments.endDate),
+            gte(enrollments.endDate, new Date(`${from}T00:00:00.000Z`)),
+          ),
+        ),
+      );
   }
 
   // Deliberately NOT tenant-scoped: used to resolve a Guardian's own
