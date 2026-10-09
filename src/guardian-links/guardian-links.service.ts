@@ -40,9 +40,6 @@ export type GuardianLinkWithParties = GuardianLink & {
   studentName: string | null;
 };
 
-// Implementa os dois caminhos da seção 2.2: vínculo direto (Coordenador já
-// conhece a conta do responsável) e convite por código (responsável ainda
-// não tem conta, ou o Coordenador não sabe se tem).
 @Injectable()
 export class GuardianLinksService {
   constructor(
@@ -78,16 +75,11 @@ export class GuardianLinksService {
     });
   }
 
-  // A lista devolvia só ids, e a tela do Coordenador exibia "conta #a1b2c3d4".
-  // Nome e e-mail são resolvidos em duas queries por página (não uma por
-  // linha) para não repetir o N+1 que já derrubou as telas do Professor.
   async findAll(
     schoolId: string,
     query: ListGuardianLinksQueryDto,
   ): Promise<PaginatedResult<GuardianLinkWithParties>> {
     if (query.studentId) {
-      // Tela de detalhe do aluno: só os vínculos ativos daquele aluno,
-      // sem paginação de verdade (é sempre uma lista curta).
       const links =
         await this.guardianLinkRepository.findActiveForStudentInSchool(
           schoolId,
@@ -188,14 +180,9 @@ export class GuardianLinksService {
     }
 
     const passwordHash = await hash(dto.password, PASSWORD_SALT_ROUNDS);
-    // Transação atômica: criar o usuário sem o vínculo (ou sem marcar o
-    // convite como aceito) deixaria uma conta órfã — sem acesso a nenhum
-    // aluno — ou um convite ainda "pendente" que poderia ser resgatado de
-    // novo depois.
+    // Atômico: usuário sem vínculo ficaria órfão, e o convite poderia ser resgatado de novo.
     const guardian = await this.transactionManager.run(async (tx) => {
-      // schoolId nulo: o escopo de acesso do Responsável vem do
-      // GuardianLink, não do próprio usuário (seção 9.1) — relevante quando
-      // a mesma pessoa tem filhos em escolas diferentes.
+      // schoolId nulo: o escopo do Responsável vem do GuardianLink.
       const createdGuardian = await this.userRepository
         .withTransaction(tx)
         .create({
@@ -242,7 +229,6 @@ export class GuardianLinksService {
     invite: Invite,
     guardianId: string,
   ): Promise<GuardianLink> {
-    // invite.studentId is guaranteed by findValidGuardianInvite's check above.
     const link = await this.guardianLinkRepository
       .withTransaction(tx)
       .createInSchool(invite.schoolId, {

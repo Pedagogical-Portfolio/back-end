@@ -21,7 +21,6 @@ import { GuardianLinksService } from './guardian-links.service';
 import { CreateGuardianLinkDto } from './dto/create-guardian-link.dto';
 import { ListGuardianLinksQueryDto } from './dto/list-guardian-links-query.dto';
 
-// Só o Coordenador gerencia vínculos responsável-aluno (seção 2.1/2.2).
 @ApiTags('Guardian Links')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

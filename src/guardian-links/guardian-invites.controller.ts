@@ -14,9 +14,6 @@ import { CreateGuardianInviteDto } from './dto/create-guardian-invite.dto';
 import { AcceptGuardianInviteDto } from './dto/accept-guardian-invite.dto';
 import { RedeemGuardianInviteDto } from './dto/redeem-guardian-invite.dto';
 
-// Mistura rotas protegidas (gerar convite, redeem por um responsável já
-// autenticado) com uma rota pública (accept, para quem ainda não tem
-// conta) — guards por método, como em InvitesController.
 @ApiTags('Guardian Invites')
 @Controller('guardian-invites')
 export class GuardianInvitesController {
@@ -38,7 +35,6 @@ export class GuardianInvitesController {
     return this.guardianLinksService.createInvite(schoolId, user.userId, dto);
   }
 
-  // Público — o responsável ainda não tem conta (seção 2.2).
   @ApiOperation({
     summary: 'Aceita um convite criando a conta do responsável (rota pública)',
   })
@@ -48,8 +44,6 @@ export class GuardianInvitesController {
     return this.guardianLinksService.acceptInvite(dto);
   }
 
-  // Responsável já autenticado (ex.: segundo filho na mesma escola) resgata
-  // o código sem criar uma segunda conta.
   @ApiOperation({
     summary: 'Resgata um convite com a conta já existente do responsável',
   })
@@ -57,9 +51,7 @@ export class GuardianInvitesController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('guardian')
   @Audit('GuardianInvite.redeem', 'GuardianLink')
-  // Fora do RLS: o convite pertence a uma escola à qual o Responsável ainda
-  // não está vinculado (nenhuma política deixaria ele ler o convite). A
-  // validação é da aplicação — código hasheado, uso único, com validade.
+  // Fora do RLS: o convite é de uma escola à qual o Responsável ainda não tem vínculo; a validação é da aplicação.
   @SkipRlsContext()
   @Post('redeem')
   redeem(
