@@ -57,13 +57,9 @@ export interface SchoolCalendarImportConfirmResult {
 }
 
 export interface NationalHolidayPreviewRow extends ImportEventPreviewRow {
-  // Ponto facultativo: aparece desmarcado na revisão.
   optional: boolean;
 }
 
-// Mesmo formato da prévia da planilha — as duas abas da tela "Feriados e
-// recessos" caem no mesmo painel de revisão e na mesma confirmação
-// (POST import/confirm). Nada é gravado aqui.
 export interface NationalHolidaysPreview {
   year: number;
   availableYears: number[];
@@ -92,26 +88,17 @@ function toBrazilianDate(isoDate: string): string {
   return `${day}/${month}/${year}`;
 }
 
-// Importa só feriados e recessos (Calendário) — Etapas são geridas
-// exclusivamente pelo Ciclo Letivo (/academic-years/:id), nunca por
-// planilha. Por isso este serviço não depende de AcademicYear/AcademicTerm
-// nenhum: um evento de calendário não pertence a um Ciclo Letivo no schema.
 @Injectable()
 export class SchoolCalendarImportService {
   constructor(
     private readonly calendarEventRepository: CalendarEventRepository,
   ) {}
 
-  // Já vem com os feriados nacionais do ano preenchidos — a pessoa só
-  // acrescenta os municipais, recessos e férias. Reimportar não duplica nada
-  // (ver splitAlreadyRegistered).
+  // O modelo já vem com os feriados nacionais do ano; reimportar não duplica.
   async buildTemplate(year: number): Promise<Buffer> {
     const workbook = new Workbook();
 
-    // Coluna de data travada como Texto (numFmt '@') — sem isso, o
-    // Excel/Sheets do usuário "auto-detecta" o que foi digitado como data e
-    // reformata usando o locale do APLICATIVO (não da planilha), podendo
-    // reinterpretar "08/06" (8 de junho) como mês/dia americano sem avisar.
+    // Coluna de data como Texto (numFmt '@'): o Excel não reinterpreta "08/06" como mês/dia.
     const DATE_COLUMN_WIDTH = 20;
     const dateColumn = { numFmt: '@', width: DATE_COLUMN_WIDTH };
 
@@ -123,8 +110,7 @@ export class SchoolCalendarImportService {
       { header: 'Descrição', key: 'description', width: 40 },
     ];
     eventsSheet.getRow(1).font = { bold: true };
-    // Só os feriados de lei — pontos facultativos são decisão de cada escola
-    // e ficam na aba "Feriados padrão", desmarcados.
+    // Só feriados de lei; pontos facultativos ficam desmarcados na aba de feriados.
     for (const holiday of listNationalHolidays(year).filter(
       (item) => !item.optional,
     )) {
@@ -136,8 +122,6 @@ export class SchoolCalendarImportService {
         holiday.name,
       ]);
     }
-    // Dropdown de verdade na coluna Tipo — linhas 2 a 200, folga generosa
-    // sobre o limite real de eventos por escola.
     const categoryList = Object.values(SCHOOL_CALENDAR_CATEGORY_LABELS).join(
       ',',
     );
@@ -247,10 +231,7 @@ export class SchoolCalendarImportService {
     return { events, eventErrors };
   }
 
-  // Resolver único da deduplicação (prévia, confirmação e botão de feriados
-  // nacionais) — mesmo tipo + mesmas datas de um evento ativo já existente
-  // não entra de novo. Uma regra só, senão a prévia podia prometer "N novos"
-  // e a confirmação gravar outro número.
+  // Resolver único de deduplicação (prévia, confirmação e feriados nacionais): mesmo tipo + mesmas datas não entra de novo.
   private async splitAlreadyRegistered<T extends CandidateEvent>(
     schoolId: string,
     candidates: T[],
@@ -284,8 +265,6 @@ export class SchoolCalendarImportService {
 
     const fresh: T[] = [];
     const existing: T[] = [];
-    // Também deduplica dentro da própria planilha (a mesma linha colada
-    // duas vezes).
     for (const candidate of candidates) {
       const key = eventKey(candidate);
       if (registeredKeys.has(key)) {
@@ -307,14 +286,11 @@ export class SchoolCalendarImportService {
     await this.calendarEventRepository.createMany(
       events.map((event) => ({
         schoolId,
-        // O nome do feriado ("Dia de Finados") é o que a pessoa procura no
-        // calendário; o tipo já aparece no badge de categoria.
         title:
           event.description || SCHOOL_CALENDAR_CATEGORY_LABELS[event.category],
         description: event.description,
         category: event.category,
-        // Bare "YYYY-MM-DD" = UTC meia-noite (ECMA-262) — mesma convenção
-        // de CalendarEventsService/AcademicYearsService.
+        // "YYYY-MM-DD" sem hora = meia-noite UTC (ECMA-262).
         startDate: new Date(event.startDate),
         endDate: new Date(event.endDate),
         audienceScope: 'school',
@@ -327,8 +303,7 @@ export class SchoolCalendarImportService {
     );
   }
 
-  // Único ponto que de fato grava a planilha — sempre em cima do que já
-  // existe: reimportar MESCLA, nunca apaga nem duplica.
+  // Reimportar mescla: nunca apaga nem duplica.
   async confirmImport(
     schoolId: string,
     userId: string,
@@ -347,10 +322,6 @@ export class SchoolCalendarImportService {
     return { eventsImported: fresh.length, eventsSkipped: existing.length };
   }
 
-  // Aba "Feriados padrão": a lista fixa do ano, já separada entre o que é
-  // novo e o que a escola já cadastrou — mesmo resolver de deduplicação da
-  // planilha. Não grava nada: a pessoa revisa, marca/desmarca e confirma
-  // pelo mesmo POST import/confirm da planilha.
   async previewNationalHolidays(
     schoolId: string,
     year: number,

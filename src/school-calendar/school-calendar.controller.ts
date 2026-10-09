@@ -35,8 +35,6 @@ import {
   ImportTemplateQueryDto,
 } from './dto/calendar-year.dto';
 
-// Só Coordenador importa/edita o calendário letivo da escola (decisão
-// confirmada do pedido de Calendário) — nem Diretor, nem Pedagogo.
 @ApiTags('School Calendar')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -110,9 +108,7 @@ export class SchoolCalendarController {
     );
   }
 
-  // Não grava nada: devolve a lista fixa do ano já separada entre novos e
-  // já cadastrados, no mesmo formato da prévia da planilha. A gravação passa
-  // pelo mesmo POST import/confirm (uma confirmação só, com revisão antes).
+  // Não grava nada; a gravação passa pelo mesmo POST import/confirm.
   @ApiOperation({
     summary:
       'Lista os feriados nacionais/pontos facultativos do ano para revisão, separando os já cadastrados',
