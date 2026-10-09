@@ -8,9 +8,6 @@ import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { MyCalendarService } from './my-calendar.service';
 import { ListMyCalendarEventsQueryDto } from './dto/list-my-calendar-events-query.dto';
 
-// Só leitura (seção "Permissões" do pedido: Responsável nunca cria
-// evento). Não usa @CurrentSchoolId — guardian.schoolId é nulo, o escopo
-// vem do VinculoResponsavel (mesma razão de MyChildrenController).
 @ApiTags('My Calendar (Guardian)')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

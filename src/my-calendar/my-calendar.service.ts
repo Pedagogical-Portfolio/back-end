@@ -12,11 +12,7 @@ export interface MyCalendarEvent extends CalendarEvent {
   classroomNames: string[];
 }
 
-// Visão do Responsável — escopo derivado do VinculoResponsavel (seção
-// 9.1: guardian.schoolId é nulo), mesma ideia de MyChildrenService.
-// Nunca mostra 'report_deadline' (é informação interna da equipe) — a
-// flag visibleToGuardians já cobre isso sem precisar de exceção por
-// categoria (todo evento desse tipo já nasce com visibleToGuardians=false).
+// report_deadline nunca é visibleToGuardians; a flag basta, sem exceção por categoria.
 @Injectable()
 export class MyCalendarService {
   constructor(

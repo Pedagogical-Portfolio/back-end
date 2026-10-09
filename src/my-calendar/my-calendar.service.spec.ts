@@ -47,9 +47,6 @@ function buildService(
 }
 
 describe('MyCalendarService.findManyForGuardian', () => {
-  // 'report_deadline' nunca marca visibleToGuardians=true (é informação
-  // interna da equipe) — a flag sozinha já basta pra excluí-lo, sem
-  // precisar de uma regra hardcoded por categoria.
   it('excludes events not visible to guardians even if the classroom matches', async () => {
     const service = buildService({
       guardianLinkRepository: {
