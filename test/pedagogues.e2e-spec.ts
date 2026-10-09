@@ -216,10 +216,6 @@ describe('Pedagogues (e2e)', () => {
         .expect(200);
     });
 
-    // Achado na verificação em navegador: ClassroomReportsPage (agrupamento
-    // por turma, item 1 do pedido) também depende de /classrooms e
-    // /teachers pra montar turma → professor — sem isso a tela quebrava com
-    // 403 mesmo com /report-cycles e /report-submissions liberados.
     it('can list classrooms and teachers of its school, to build the classroom-grouped reports view', async () => {
       await request(app.getHttpServer())
         .get('/classrooms')
@@ -250,9 +246,6 @@ describe('Pedagogues (e2e)', () => {
         .expect(403);
     });
 
-    // Ciclo de relatório não é mais criado manualmente por ninguém — nasce
-    // sozinho da Etapa (ReportCyclesService.syncFromTerms). O que continua
-    // exclusivo do Diretor é editar/encerrar um ciclo já existente.
     it('cannot edit or close a report cycle (stays exclusive to the principal)', async () => {
       const response = await request(app.getHttpServer())
         .patch('/report-cycles/any')

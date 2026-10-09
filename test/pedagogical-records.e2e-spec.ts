@@ -226,9 +226,6 @@ describe('PedagogicalRecords (e2e)', () => {
       'inactive',
     );
 
-    // Retrying the exact same offlineId must not duplicate the row or its
-    // BNCC link (this raced a real unique-constraint bug during manual
-    // testing of this slice).
     await request(app.getHttpServer())
       .post('/pedagogical-records/batch')
       .set('Authorization', `Bearer ${teacherToken}`)
@@ -305,8 +302,6 @@ describe('PedagogicalRecords (e2e)', () => {
     expect((createAttempt.body as ErrorBody).error.code).toBeDefined();
   });
 
-  // Consentimento de imagem é bloqueante (CLAUDE.md, regra crítica) — sem
-  // ele, o backend nunca deixa mídia entrar num registro desse aluno.
   it('blocks attaching media to a student without image consent registered', async () => {
     const noConsentStudent = await request(app.getHttpServer())
       .post('/students')
@@ -395,8 +390,6 @@ describe('PedagogicalRecords (e2e)', () => {
       .expect(201);
     const [record] = (created.body as DataBody<RecordData[]>).data;
 
-    // `studentId` (o aluno usado no resto desta suíte) nunca teve
-    // consentimento de imagem registrado — o padrão do cadastro é `false`.
     await request(app.getHttpServer())
       .patch(`/pedagogical-records/${record.id}`)
       .set('Authorization', `Bearer ${teacherToken}`)

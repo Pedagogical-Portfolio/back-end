@@ -1,7 +1,6 @@
 import { prepareTestDatabase } from './test-database';
 
-// Os e2e logam com as contas do seed e esperam o estado inicial dele —
-// recria o banco de teste do zero (TRUNCATE do próprio seed) a cada execução.
+// Recria o banco de teste com o seed a cada execução: os e2e usam as contas do seed.
 export default async function globalSetup(): Promise<void> {
   await prepareTestDatabase({ seed: true });
 }

@@ -12,9 +12,7 @@ const PRINCIPAL_EMAIL = 'diretor@escola-piloto.dev';
 const PRINCIPAL_PASSWORD = 'principal123';
 const TEACHER_EMAIL = 'professor@escola-piloto.dev';
 const TEACHER_PASSWORD = 'teacher123';
-// Mesmo hash usado no seed do Diretor — bcrypt não amarra o hash a uma
-// identidade, só ao texto que ele representa, então reaproveitá-lo para um
-// segundo professor descartável evita mais uma chamada ao bcrypt.
+// Reaproveita o hash do seed só para evitar mais uma chamada ao bcrypt.
 const OUTSIDER_TEACHER_PASSWORD_HASH =
   '$2b$10$hQPmBlHDGGYvkB/D/cT8E.cUzX1LrLjIDd2/Nl8UPaPQOyzmrV2uO';
 const OUTSIDER_TEACHER_PASSWORD = 'principal123';
@@ -137,11 +135,6 @@ describe('Report cycles and submissions (e2e)', () => {
     const teacherMe = await me(app, teacherToken);
     teacherId = teacherMe.userId;
 
-    // Segundo professor, sem nenhum vínculo com a turma criada abaixo — usado
-    // para provar tanto o isolamento de posse (não pode subir arquivo/ver o
-    // arquivo de outro professor) quanto o recorte correto do fan-out (que
-    // não deve alcançar todo professor da escola, só quem tem turma vigente
-    // no ciclo letivo do CicloRelatorio).
     await client`
       insert into users (name, email, password_hash, role, school_id)
       values ('Outro Professor (e2e)', ${outsiderEmail}, ${OUTSIDER_TEACHER_PASSWORD_HASH}, 'teacher', ${schoolId})
@@ -149,9 +142,6 @@ describe('Report cycles and submissions (e2e)', () => {
     outsiderToken = await login(app, outsiderEmail, OUTSIDER_TEACHER_PASSWORD);
     outsiderTeacherId = (await me(app, outsiderToken)).userId;
 
-    // Ciclo letivo e turma próprios do teste, para que a contagem do
-    // fan-out seja previsível (não depende de quantas outras turmas o
-    // ambiente de desenvolvimento acumulou ao longo do projeto).
     const academicYearResponse = await request(app.getHttpServer())
       .post('/academic-years')
       .set('Authorization', `Bearer ${coordinatorToken}`)
@@ -177,13 +167,7 @@ describe('Report cycles and submissions (e2e)', () => {
       .send({ teacherId, classroomId })
       .expect(201);
 
-    // Ciclo de relatório nasce automaticamente junto com o ano letivo
-    // (ReportCyclesService.syncFromTerms, chamado por
-    // AcademicYearsService.create()) — mas isso acontece ANTES de a turma
-    // acima existir, então o fan-out original nasce vazio de propósito.
-    // Reabrir "Editar etapas" e salvar de novo (mesmas datas) é o gatilho
-    // real da tela de Ciclo Letivo para re-sincronizar e preencher as
-    // entregas que faltam, agora que turma + atribuição já existem.
+    // O sync do ano roda antes da turma existir; salvar as etapas de novo preenche as entregas.
     const termsResponse = await request(app.getHttpServer())
       .get(`/assessments/terms?academicYearId=${academicYearId}`)
       .set('Authorization', `Bearer ${coordinatorToken}`)
@@ -213,10 +197,7 @@ describe('Report cycles and submissions (e2e)', () => {
 
   afterAll(async () => {
     await client`delete from notifications where school_id = ${schoolId} and user_id in (${teacherId}, ${outsiderTeacherId})`;
-    // Criar um ReportCycle sincroniza um CalendarEvent "Prazo de relatório"
-    // (ReportCyclesService.syncCalendarEvent) vinculado às turmas do
-    // fan-out — sem limpar essas duas tabelas antes, o DELETE de classrooms
-    // mais abaixo falha por violação de chave estrangeira.
+    // O ciclo cria um evento de prazo ligado à turma: limpar antes, senão a FK bloqueia o delete.
     await client`delete from calendar_event_classrooms where classroom_id = ${classroomId}`;
     await client`
       delete from calendar_events
@@ -227,10 +208,7 @@ describe('Report cycles and submissions (e2e)', () => {
     await client`delete from report_cycles where academic_year_id = ${academicYearId}`;
     await client`delete from teacher_assignments where classroom_id = ${classroomId}`;
     await client`delete from classrooms where id = ${classroomId}`;
-    // Criar um Ciclo Letivo agora gera as 3 Etapas automaticamente
-    // (AcademicYearsService.create()) — sem limpar academic_terms antes, o
-    // DELETE de academic_years abaixo falha por violação de chave
-    // estrangeira.
+    // Criar o ciclo letivo gera as Etapas: limpar antes, senão a FK bloqueia o delete.
     await client`delete from academic_terms where academic_year_id = ${academicYearId}`;
     await client`delete from academic_years where id = ${academicYearId}`;
     await client`delete from users where email = ${outsiderEmail}`;
@@ -238,10 +216,6 @@ describe('Report cycles and submissions (e2e)', () => {
     await app.close();
   });
 
-  // Ciclo de relatório não é mais criado manualmente — nasce sozinho junto
-  // com a Etapa (ReportCyclesService.syncFromTerms, seção 3 do pedido de
-  // Calendário). O beforeAll já disparou o resync depois de criar a turma e
-  // a atribuição; aqui só confirma que o fan-out de fato aconteceu.
   it('already has 3 pending submissions (one per block) fanned out for the assigned teacher', async () => {
     const listResponse = await request(app.getHttpServer())
       .get(`/report-submissions?reportCycleId=${cycleId}`)
@@ -250,10 +224,6 @@ describe('Report cycles and submissions (e2e)', () => {
     const submissions = (listResponse.body as DataBody<ReportSubmissionData[]>)
       .data;
 
-    // Só o professor com atribuição ativa na turma entra — não "todo
-    // professor da escola" (o outsider ficaria de fora mesmo existindo).
-    // 3 blocos (Frequência/Avaliação/Conteúdo), item 1 do pedido de
-    // ajustes — nunca 1 arquivo genérico por turma.
     expect(submissions).toHaveLength(3);
     expect(new Set(submissions.map((item) => item.type))).toEqual(
       new Set(['frequencia', 'avaliacao', 'conteudo']),
@@ -299,7 +269,6 @@ describe('Report cycles and submissions (e2e)', () => {
     expect(submissions).toHaveLength(3);
     expect(submissions.map((item) => item.id)).toContain(submissionId);
 
-    // O outsider não tem nenhuma entrega neste ciclo.
     const outsiderResponse = await request(app.getHttpServer())
       .get(`/my-report-submissions?reportCycleId=${cycleId}`)
       .set('Authorization', `Bearer ${outsiderToken}`)
@@ -412,7 +381,6 @@ describe('Report cycles and submissions (e2e)', () => {
       .set('Authorization', `Bearer ${teacherToken}`)
       .expect(200);
 
-    // Outro usuário não pode marcar como lida uma notificação que não é dele.
     await request(app.getHttpServer())
       .patch(`/notifications/${returned!.id}/read`)
       .set('Authorization', `Bearer ${outsiderToken}`)

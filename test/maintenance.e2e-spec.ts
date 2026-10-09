@@ -31,11 +31,7 @@ async function login(
   return (response.body as DataBody<{ accessToken: string }>).data.accessToken;
 }
 
-// A flag no banco (seção 1.1) é o único gatilho testável em e2e — o
-// bloqueio incondicional da env var (seção 1.2, MAINTENANCE_MODE=true) é
-// lido de process.env no boot do MaintenanceGuard/processo, não dá pra
-// alternar em runtime dentro de um teste sem reiniciar a app; coberto só
-// em unitário (maintenance.guard.spec.ts).
+// Só a flag do banco é testável aqui; MAINTENANCE_MODE (env) é coberto em unitário.
 describe('Maintenance mode (e2e) — flag no banco, só Suporte atravessa', () => {
   let app: INestApplication<App>;
   let supportToken: string;
@@ -59,9 +55,7 @@ describe('Maintenance mode (e2e) — flag no banco, só Suporte atravessa', () =
   });
 
   afterAll(async () => {
-    // Garante que a manutenção nunca fica ligada depois deste arquivo,
-    // mesmo se um teste falhar no meio — senão toda outra suíte e2e que
-    // rodar depois desta começa a falhar em cascata.
+    // Garante que a manutenção nunca fica ligada depois deste arquivo, senão as outras suítes falham.
     await request(app.getHttpServer())
       .patch('/system-settings/maintenance')
       .set('Authorization', `Bearer ${supportToken}`)
@@ -88,7 +82,6 @@ describe('Maintenance mode (e2e) — flag no banco, só Suporte atravessa', () =
   });
 
   it('completes the full flow: Suporte activates → Coordinator blocked → Suporte unaffected → login still works but the next call is blocked → deactivate → back to normal', async () => {
-    // 1. Confirma acesso normal antes de ativar.
     await request(app.getHttpServer())
       .get('/students')
       .set(
@@ -97,7 +90,6 @@ describe('Maintenance mode (e2e) — flag no banco, só Suporte atravessa', () =
       )
       .expect(200);
 
-    // 2. Suporte ativa, com uma previsão de retorno customizada.
     const activateResponse = await request(app.getHttpServer())
       .patch('/system-settings/maintenance')
       .set('Authorization', `Bearer ${supportToken}`)
@@ -108,8 +100,6 @@ describe('Maintenance mode (e2e) — flag no banco, só Suporte atravessa', () =
         .data.maintenanceModeActive,
     ).toBe(true);
 
-    // 3. Coordenador (já com token de antes) é bloqueado em qualquer rota,
-    // com o código e a mensagem customizada esperados.
     const blockedResponse = await request(app.getHttpServer())
       .get('/students')
       .set(
@@ -121,14 +111,11 @@ describe('Maintenance mode (e2e) — flag no banco, só Suporte atravessa', () =
     expect(blockedBody.error.code).toBe('MAINTENANCE_MODE');
     expect(blockedBody.error.message).toBe('Voltamos às 15h.');
 
-    // 4. Suporte continua acessando qualquer rota normalmente.
     await request(app.getHttpServer())
       .get('/system-settings/maintenance')
       .set('Authorization', `Bearer ${supportToken}`)
       .expect(200);
 
-    // 5. Login continua funcionando durante a manutenção (senão o Suporte
-    // não teria como logar pra desativar) — só a chamada seguinte bloqueia.
     const coordinatorTokenDuringMaintenance = await login(
       app,
       COORDINATOR_EMAIL,
@@ -136,7 +123,6 @@ describe('Maintenance mode (e2e) — flag no banco, só Suporte atravessa', () =
     );
     expect(coordinatorTokenDuringMaintenance).toBeTruthy();
 
-    // 6. Suporte desativa.
     const deactivateResponse = await request(app.getHttpServer())
       .patch('/system-settings/maintenance')
       .set('Authorization', `Bearer ${supportToken}`)
@@ -151,7 +137,6 @@ describe('Maintenance mode (e2e) — flag no banco, só Suporte atravessa', () =
       ).data,
     ).toMatchObject({ maintenanceModeActive: false, maintenanceMessage: null });
 
-    // 7. Acesso volta ao normal pra qualquer papel.
     await request(app.getHttpServer())
       .get('/students')
       .set('Authorization', `Bearer ${coordinatorTokenDuringMaintenance}`)

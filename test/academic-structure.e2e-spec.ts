@@ -90,9 +90,6 @@ describe('Academic structure (e2e): AcademicYear + Classroom', () => {
     expect(list.some((item) => item.id === created.id)).toBe(true);
   });
 
-  // Sem isso, um ciclo letivo novo nasce sem as 3 etapas do documento
-  // oficial — o cadastro genérico não pode ficar preso ao único ano que o
-  // seed cria manualmente.
   it('generates the 3 school terms automatically for a newly created academic year', async () => {
     const createResponse = await request(app.getHttpServer())
       .post('/academic-years')

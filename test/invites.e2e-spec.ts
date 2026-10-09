@@ -43,13 +43,6 @@ async function login(
   return (response.body as DataBody<{ accessToken: string }>).data.accessToken;
 }
 
-// A criação de convite de Professor por token (POST /invites, POST
-// /invites/accept) foi removida — Professor nasce direto pelo Coordenador
-// (POST /teachers), mesmo mecanismo de senha temporária do Coordenador.
-// `invites` continua existindo só para o convite de Responsável (que usa
-// endpoints próprios, POST /guardian-invites*), mas GET /invites e PATCH
-// /invites/:id/revoke continuam servindo essa mesma tabela compartilhada —
-// é o que esta suíte confere.
 describe('Invites (e2e) — só sobrevive o que o convite de Responsável usa', () => {
   let app: INestApplication<App>;
   let client: postgres.Sql;

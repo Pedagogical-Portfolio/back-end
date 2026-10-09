@@ -7,10 +7,7 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 
 const BACKEND_ROOT = path.resolve(__dirname, '..');
 
-// Os testes já rodaram contra o banco de desenvolvimento: cada e2e deixava
-// ciclos letivos de teste na escola-piloto e, com a regra de "um único ciclo
-// ativo", desativava o ciclo real. Sem um banco próprio (e diferente do de
-// dev), os testes se recusam a rodar em vez de sujar dados de uso manual.
+// Recusa rodar sem um banco próprio, diferente do de dev (os testes sujavam os dados manuais).
 export function resolveTestDatabaseUrl(): string {
   const testUrl = process.env.DATABASE_URL_TEST;
   if (!testUrl) {

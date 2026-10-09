@@ -39,10 +39,6 @@ async function login(
   return (response.body as DataBody<{ accessToken: string }>).data;
 }
 
-// Contas reais de perfis diferentes, em duas escolas de redes diferentes,
-// tentando ler/alterar dados da outra escola pela API. O isolamento tem duas
-// camadas (aplicação + RLS); o último teste desliga a da aplicação de
-// propósito e confirma que o banco sozinho segura.
 describe('RLS isolation across schools (e2e)', () => {
   let app: INestApplication<App>;
   let client: postgres.Sql;
@@ -267,10 +263,7 @@ describe('RLS isolation across schools (e2e)', () => {
     );
   });
 
-  // Simula um bug na aplicação: uma consulta SEM filtro de escola (findById
-  // do repositório base, que não conhece tenant) rodando no contexto de uma
-  // requisição do coordenador da escola-piloto. Fora do contexto (como dono),
-  // a mesma chamada acha o aluno — prova que quem bloqueia é o RLS.
+  // Simula um bug: consulta sem filtro de escola no contexto do coordenador; como dono acha, com RLS não.
   it('blocks an unfiltered application query at the database level', async () => {
     const [coordinator] = await client<{ id: string; school_id: string }[]>`
       select id, school_id from users where email = ${SEEDED_COORDINATOR_EMAIL}

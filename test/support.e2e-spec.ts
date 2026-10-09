@@ -80,9 +80,6 @@ describe('Support (e2e)', () => {
       COORDINATOR_PASSWORD,
     );
 
-    // Erros genuínos só nascem de falhas 5xx reais — para testar o filtro
-    // e o toggle de status de forma determinística, inserimos uma entrada
-    // fictícia diretamente, como já feito em outras suítes desta fase.
     const [seededErrorLog] = await client<{ id: string }[]>`
       insert into error_logs (request_id, message, origin, severity)
       values ('req-support-e2e-test', 'Erro fictício para teste e2e', 'TEST /fixture', 'error')

@@ -108,11 +108,7 @@ describe('Coordinators (e2e) — Suporte cria conta, primeiro acesso força troc
   });
 
   it('completes the full flow: Suporte creates a Coordinator, login forces a password change, then it clears', async () => {
-    // 1. Suporte lista escolas pra escolher onde a conta nasce. Busca pela
-    // escola-piloto do seed por nome (não "a primeira da lista") — outras
-    // suítes (schools.e2e-spec.ts) criam e apagam escolas de teste em
-    // paralelo, e pegar "a mais nova" arriscava pegar uma escola que já
-    // tinha sido apagada por outro spec no momento do POST /coordinators.
+    // Busca a escola-piloto pelo nome: outras suítes criam e apagam escolas em paralelo.
     const schoolsResponse = await request(app.getHttpServer())
       .get('/schools')
       .query({ search: 'Colégio Portfólio Pedagógico' })
@@ -122,7 +118,6 @@ describe('Coordinators (e2e) — Suporte cria conta, primeiro acesso força troc
     expect(schools.length).toBeGreaterThan(0);
     const schoolId = schools[0].id;
 
-    // 2. Suporte cria a conta — recebe a senha temporária uma única vez.
     const email = `coordenador-e2e-${Date.now()}@escola-piloto.dev`;
     const createResponse = await request(app.getHttpServer())
       .post('/coordinators')
@@ -139,8 +134,6 @@ describe('Coordinators (e2e) — Suporte cria conta, primeiro acesso força troc
     createdUserId = created.id;
     expect(created.temporaryPassword).toBeTruthy();
 
-    // 3. Login com a senha temporária funciona e já sinaliza a troca
-    //    obrigatória — o backend nunca bloqueia o acesso, só informa.
     const loginResponse = await request(app.getHttpServer())
       .post('/auth/login')
       .send({ email, password: created.temporaryPassword })
@@ -155,8 +148,6 @@ describe('Coordinators (e2e) — Suporte cria conta, primeiro acesso força troc
       (meBeforeChange.body as DataBody<CurrentUserData>).data,
     ).toMatchObject({ role: 'coordinator', mustChangePassword: true });
 
-    // 4. Troca a senha sem informar a atual (primeiro acesso) — sucede, e
-    //    o token novo já vem sem a flag.
     const changeResponse = await request(app.getHttpServer())
       .patch('/auth/change-password')
       .set('Authorization', `Bearer ${tokens.accessToken}`)
@@ -172,13 +163,11 @@ describe('Coordinators (e2e) — Suporte cria conta, primeiro acesso força troc
       (meAfterChange.body as DataBody<CurrentUserData>).data,
     ).toMatchObject({ mustChangePassword: false });
 
-    // 5. A senha temporária antiga não funciona mais.
     await request(app.getHttpServer())
       .post('/auth/login')
       .send({ email, password: created.temporaryPassword })
       .expect(401);
 
-    // 6. A senha nova funciona.
     await request(app.getHttpServer())
       .post('/auth/login')
       .send({ email, password: 'NovaSenhaForte1!' })

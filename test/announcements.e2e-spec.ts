@@ -203,7 +203,6 @@ describe('Announcements + MyAnnouncements (e2e)', () => {
       .set('Authorization', `Bearer ${guardianToken}`)
       .expect(201);
 
-    // Confirming twice must stay idempotent, not error.
     await request(app.getHttpServer())
       .post(`/my-announcements/${announcement.id}/read-receipt`)
       .set('Authorization', `Bearer ${guardianToken}`)
@@ -314,10 +313,6 @@ describe('Announcements + MyAnnouncements (e2e)', () => {
       restrictedAnnouncement.body as DataBody<AnnouncementData>
     ).data;
 
-    // Guardian já vinculado à turma via studentId — este teste confirma que
-    // o endpoint nega acesso a um id de comunicado inexistente/de outra
-    // escola, não que este responsável específico seja bloqueado (ele tem
-    // vínculo ativo com a turma nesta suíte).
     await request(app.getHttpServer())
       .get(`/my-announcements/${announcement.id}`)
       .set('Authorization', `Bearer ${guardianToken}`)

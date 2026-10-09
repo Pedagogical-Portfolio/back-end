@@ -10,8 +10,7 @@ const COORDINATOR_EMAIL = 'coordenador@escola-piloto.dev';
 const COORDINATOR_PASSWORD = 'coordinator123';
 const TEACHER_EMAIL = 'professor@escola-piloto.dev';
 const TEACHER_PASSWORD = 'teacher123';
-// 2027 está na lista fixa e o seed só cadastra os feriados do ano corrente —
-// o teste não depende do que o seed já criou.
+// 2027 está na lista fixa, e o seed só cadastra o ano corrente.
 const YEAR = 2027;
 
 interface DataBody<T> {
@@ -102,7 +101,6 @@ describe('School calendar — feriados nacionais (e2e)', () => {
     const mandatory = first.events.filter((event) => !event.optional);
     expect(mandatory.length).toBeGreaterThan(0);
 
-    // Abrir a revisão de novo continua sem nada gravado.
     const again = ((await preview(YEAR).expect(200)).body as DataBody<Preview>)
       .data;
     expect(again.alreadyRegistered).toEqual([]);
@@ -123,7 +121,6 @@ describe('School calendar — feriados nacionais (e2e)', () => {
     const after = ((await preview(YEAR).expect(200)).body as DataBody<Preview>)
       .data;
     expect(after.alreadyRegistered).toHaveLength(mandatory.length);
-    // Pontos facultativos não confirmados continuam como sugestão nova.
     expect(after.events.length).toBeGreaterThan(0);
     expect(after.events.every((event) => event.optional)).toBe(true);
 

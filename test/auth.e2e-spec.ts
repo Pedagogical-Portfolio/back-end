@@ -5,8 +5,6 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { validationExceptionFactory } from '../src/common/validation-exception.factory';
 
-// Requires the seed from `npm run setup` (backend/src/database/seed.ts) —
-// specifically the pilot coordinator created there.
 const SEEDED_COORDINATOR_EMAIL = 'coordenador@escola-piloto.dev';
 const SEEDED_COORDINATOR_PASSWORD = 'coordinator123';
 

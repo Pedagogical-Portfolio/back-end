@@ -83,12 +83,7 @@ describe('Staff (e2e)', () => {
 
   afterAll(async () => {
     if (createdUserIds.length > 0) {
-      // Criar um vínculo Professor–Turma aqui em cima pode disparar o
-      // backfill automático de EntregaRelatorio (TeacherAssignmentsService
-      // → ReportCyclesService.backfillForClassroomAssignment) se já existir
-      // um ciclo aberto pro ano letivo da turma — precisa ser limpo antes
-      // de teacher_assignments/users, senão a FK de report_submissions
-      // bloqueia o delete do usuário de teste.
+      // O vínculo pode disparar o backfill de entregas: limpar report_submissions antes (FK).
       await client`delete from report_submissions where teacher_id in ${client(createdUserIds)}`;
       await client`delete from teacher_assignments where teacher_id in ${client(createdUserIds)}`;
     }
