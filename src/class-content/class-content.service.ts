@@ -18,9 +18,6 @@ export type ClassContentWithHighlights = ClassContent & {
   highlightedStudentIds: string[];
 };
 
-// Conteúdo diário — turma/dia, sempre com 1+ Campos de Experiência (seção
-// 4). Escrita só do Professor da própria turma; Coordenador tem leitura
-// irrestrita na própria escola (seção 7), nunca escrita.
 @Injectable()
 export class ClassContentService {
   constructor(
@@ -163,8 +160,6 @@ export class ClassContentService {
       await this.classContentRepository.findByIdInSchool(schoolId, id),
       'Conteúdo não encontrado',
     );
-    // Só o próprio autor edita (mesmo princípio do RegistroPedagogico) —
-    // Coordenador é sempre leitura nesta especificação, nunca escrita.
     assertOwnedOrNotFound(
       existing.recordedById,
       teacherId,
@@ -223,9 +218,6 @@ export class ClassContentService {
     return this.withHighlights(updated);
   }
 
-  // Base tanto da visão "Por Dia" (agrupar no cliente por data) quanto
-  // "Por Campo" (agrupar no cliente por experienceField) — a MESMA lista,
-  // nunca duas queries diferentes (seção 4).
   async findManyForClassroom(
     schoolId: string,
     user: AuthenticatedUser,

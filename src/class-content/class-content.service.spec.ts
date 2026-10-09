@@ -127,8 +127,6 @@ describe('ClassContentService.create', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  // Decisão 2 confirmada: nunca populado automaticamente pra turma
-  // inteira — só quando o professor marca manualmente.
   it('does not touch the highlight table when no student was marked', async () => {
     const { service, highlightRepository } = buildService();
 

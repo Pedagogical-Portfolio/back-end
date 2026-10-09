@@ -22,9 +22,6 @@ import { CreateClassContentDto } from './dto/create-class-content.dto';
 import { UpdateClassContentDto } from './dto/update-class-content.dto';
 import { ListClassContentsQueryDto } from './dto/list-class-contents-query.dto';
 
-// Escrita só do Professor da própria turma; Coordenador tem leitura
-// irrestrita na própria escola, nunca escrita (seção 7 — visão de
-// leitura). Mesmo desenho de AttendanceController.
 @ApiTags('Class Content')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

@@ -9,10 +9,6 @@ import {
   MaxLength,
 } from 'class-validator';
 
-// Conteúdo diário — sempre por turma (seção 4.3). Sem limite curto como o
-// registro avaliativo individual (500) — decisão confirmada: 2000
-// caracteres, bem mais generoso, mas nunca ilimitado (nenhum outro campo
-// de texto livre do sistema é).
 export class CreateClassContentDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
@@ -27,18 +23,14 @@ export class CreateClassContentDto {
   @MaxLength(2000)
   text: string;
 
-  // Validado contra o catálogo real de Campos de Experiência na camada de
-  // serviço (BnccCompetencyRepository.findAllExperienceFields()) — mesma
-  // lista já usada na Avaliação BNCC — não hardcoded aqui no DTO, porque o
-  // catálogo vive no banco, não no código.
+  // Validado contra o catálogo do banco no service, não aqui.
   @ApiProperty({ type: [String] })
   @IsArray()
   @ArrayMinSize(1)
   @IsString({ each: true })
   experienceFields: string[];
 
-  // Opcional, desmarcado por padrão (seção 4.3) — nunca populado
-  // automaticamente pra turma inteira.
+  // Nunca preenchido automaticamente para a turma inteira.
   @ApiPropertyOptional({ type: [String] })
   @IsOptional()
   @IsArray()

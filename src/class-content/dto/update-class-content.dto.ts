@@ -8,8 +8,6 @@ import {
   MaxLength,
 } from 'class-validator';
 
-// Data e turma nunca mudam depois de criado (mesmo princípio de
-// UpdateDailyLogDto) — só o conteúdo da entrada é editável.
 export class UpdateClassContentDto {
   @ApiPropertyOptional({ maxLength: 2000 })
   @IsOptional()
