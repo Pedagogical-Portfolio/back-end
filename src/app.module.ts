@@ -12,6 +12,7 @@ import { ResponseEnvelopeInterceptor } from './common/interceptors/response-enve
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { StudentsModule } from './students/students.module';
 import { AcademicYearsModule } from './academic-years/academic-years.module';
+import { SchoolCalendarModule } from './school-calendar/school-calendar.module';
 import { ClassroomsModule } from './classrooms/classrooms.module';
 import { TeachersModule } from './teachers/teachers.module';
 import { TeacherAssignmentsModule } from './teacher-assignments/teacher-assignments.module';
@@ -37,6 +38,9 @@ import { CoordinatorsModule } from './coordinators/coordinators.module';
 import { SchoolsModule } from './schools/schools.module';
 import { SystemSettingsModule } from './system-settings/system-settings.module';
 import { PedagoguesModule } from './pedagogues/pedagogues.module';
+import { AttendanceModule } from './attendance/attendance.module';
+import { ClassContentModule } from './class-content/class-content.module';
+import { StaffModule } from './staff/staff.module';
 import { MaintenanceGuard } from './common/guards/maintenance.guard';
 
 @Module({
@@ -61,6 +65,7 @@ import { MaintenanceGuard } from './common/guards/maintenance.guard';
     AuthModule,
     StudentsModule,
     AcademicYearsModule,
+    SchoolCalendarModule,
     ClassroomsModule,
     TeachersModule,
     TeacherAssignmentsModule,
@@ -86,6 +91,9 @@ import { MaintenanceGuard } from './common/guards/maintenance.guard';
     SchoolsModule,
     SystemSettingsModule,
     PedagoguesModule,
+    AttendanceModule,
+    ClassContentModule,
+    StaffModule,
   ],
   controllers: [AppController, HealthController],
   providers: [
