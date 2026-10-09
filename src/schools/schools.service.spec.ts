@@ -1,19 +1,18 @@
-import {
-  UnprocessableEntityException,
-  NotFoundException,
-} from '@nestjs/common';
-import { SchoolsService } from './schools.service';
+import { NotFoundException } from '@nestjs/common';
+import { DEFAULT_NETWORK_NAME, SchoolsService } from './schools.service';
 import type {
   SchoolRepository,
   School,
 } from '../database/repositories/school.repository';
 import type { EducationNetworkRepository } from '../database/repositories/educationNetwork.repository';
+import type { TransactionManager } from '../database/transaction-manager';
 
 const NETWORK_ID = 'network-1';
 
 function buildService(
   overrides: {
     findAny?: jest.Mock;
+    createNetwork?: jest.Mock;
     create?: jest.Mock;
     toggleStatus?: jest.Mock;
   } = {},
@@ -21,6 +20,11 @@ function buildService(
   const findAny =
     overrides.findAny ??
     jest.fn().mockResolvedValue({ id: NETWORK_ID, name: 'Rede' });
+  const createNetwork =
+    overrides.createNetwork ??
+    jest
+      .fn()
+      .mockResolvedValue({ id: 'network-new', name: DEFAULT_NETWORK_NAME });
   const create =
     overrides.create ??
     jest.fn().mockImplementation((values: Partial<School>) =>
@@ -48,37 +52,56 @@ function buildService(
     create,
     toggleStatus,
     findManyFiltered: jest.fn(),
-  } as unknown as SchoolRepository;
+  } as unknown as SchoolRepository & { withTransaction: jest.Mock };
+  (
+    schoolRepository as unknown as { withTransaction: jest.Mock }
+  ).withTransaction = jest.fn().mockReturnValue(schoolRepository);
   const educationNetworkRepository = {
     findAny,
+    create: createNetwork,
   } as unknown as EducationNetworkRepository;
+  (
+    educationNetworkRepository as unknown as { withTransaction: jest.Mock }
+  ).withTransaction = jest.fn().mockReturnValue(educationNetworkRepository);
+  const transactionManager = {
+    run: jest.fn((work: (tx: unknown) => Promise<unknown>) => work({})),
+  } as unknown as TransactionManager;
 
   return {
-    service: new SchoolsService(schoolRepository, educationNetworkRepository),
+    service: new SchoolsService(
+      schoolRepository,
+      educationNetworkRepository,
+      transactionManager,
+    ),
     create,
+    createNetwork,
     toggleStatus,
   };
 }
 
 describe('SchoolsService.create', () => {
   it('attaches the school to the single existing Education Network automatically', async () => {
-    const { service, create } = buildService();
+    const { service, create, createNetwork } = buildService();
 
     await service.create({ name: 'Escola Nova', cnpj: '12.345.678/0001-90' });
 
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({ networkId: NETWORK_ID }),
     );
+    expect(createNetwork).not.toHaveBeenCalled();
   });
 
-  it('rejects when no Education Network exists yet', async () => {
-    const { service } = buildService({
+  it('creates a default Education Network when none exists yet (fresh environment, no seed)', async () => {
+    const { service, create, createNetwork } = buildService({
       findAny: jest.fn().mockResolvedValue(undefined),
     });
 
-    await expect(
-      service.create({ name: 'Escola Nova', cnpj: '12.345.678/0001-90' }),
-    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    await service.create({ name: 'Escola Nova', cnpj: '12.345.678/0001-90' });
+
+    expect(createNetwork).toHaveBeenCalledWith({ name: DEFAULT_NETWORK_NAME });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ networkId: 'network-new' }),
+    );
   });
 });
 

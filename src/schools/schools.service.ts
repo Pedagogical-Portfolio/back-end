@@ -1,4 +1,5 @@
-import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
+import { TransactionManager } from '../database/transaction-manager';
 import {
   SchoolRepository,
   type School,
@@ -12,26 +13,32 @@ import { assertFound } from '../common/utils/assert-found.util';
 import { CreateSchoolDto } from './dto/create-school.dto';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 
+export const DEFAULT_NETWORK_NAME = 'Rede de Ensino';
+
 @Injectable()
 export class SchoolsService {
   constructor(
     private readonly schoolRepository: SchoolRepository,
     private readonly educationNetworkRepository: EducationNetworkRepository,
+    private readonly transactionManager: TransactionManager,
   ) {}
 
   async create(dto: CreateSchoolDto): Promise<School> {
-    // Piloto: anexa à única rede existente, sem seletor na UI.
-    const network = await this.educationNetworkRepository.findAny();
-    if (!network) {
-      throw new UnprocessableEntityException(
-        'Nenhuma Rede de Ensino cadastrada — não é possível criar uma escola',
-      );
-    }
+    return this.transactionManager.run(async (tx) => {
+      const educationNetworkRepository =
+        this.educationNetworkRepository.withTransaction(tx);
+      // Piloto: anexa à única rede; num ambiente novo (sem seed) a primeira escola cria uma rede padrão, renomeável depois.
+      const network =
+        (await educationNetworkRepository.findAny()) ??
+        (await educationNetworkRepository.create({
+          name: DEFAULT_NETWORK_NAME,
+        }));
 
-    return this.schoolRepository.create({
-      name: dto.name,
-      cnpj: dto.cnpj,
-      networkId: network.id,
+      return this.schoolRepository.withTransaction(tx).create({
+        name: dto.name,
+        cnpj: dto.cnpj,
+        networkId: network.id,
+      });
     });
   }
 
