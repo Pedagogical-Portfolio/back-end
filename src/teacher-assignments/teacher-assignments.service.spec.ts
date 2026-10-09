@@ -66,9 +66,6 @@ function buildService(
 }
 
 describe('TeacherAssignmentsService.create', () => {
-  // Sem isso, a entrega deste professor só apareceria no Ciclo de Relatório
-  // já aberto quando alguém reabrisse "Editar etapas" e salvasse de novo —
-  // gatilho pouco óbvio (seção 3 do pedido de Calendário).
   it('backfills missing submissions in the open cycles of the classroom academic year', async () => {
     const { service, reportCyclesService } = buildService();
 

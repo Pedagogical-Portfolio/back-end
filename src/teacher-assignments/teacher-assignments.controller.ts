@@ -19,7 +19,6 @@ import { ListQueryDto } from '../common/dto/list-query.dto';
 import { TeacherAssignmentsService } from './teacher-assignments.service';
 import { CreateTeacherAssignmentDto } from './dto/create-teacher-assignment.dto';
 
-// Só o Coordenador gerencia vínculos professor-turma (seção 2.1).
 @ApiTags('Teacher Assignments')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
