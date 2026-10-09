@@ -191,4 +191,72 @@ describe('Students (e2e)', () => {
       .expect(404);
     expect((response.body as ErrorBody).error.code).toBe('NOT_FOUND');
   });
+  it('enrolls the student in the chosen classroom in the same request', async () => {
+    const token = await loginAndGetToken(
+      app,
+      SEEDED_COORDINATOR_EMAIL,
+      SEEDED_COORDINATOR_PASSWORD,
+    );
+    const classroomsResponse = await request(app.getHttpServer())
+      .get('/classrooms')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const [classroom] = (classroomsResponse.body as DataBody<{ id: string }[]>)
+      .data;
+
+    const response = await request(app.getHttpServer())
+      .post('/students')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        name: 'Aluno Com Turma E2E',
+        dateOfBirth: '2021-03-10',
+        classroomId: classroom.id,
+      })
+      .expect(201);
+    const created = (response.body as DataBody<StudentData>).data;
+
+    const enrollments = await client<{ classroom_id: string }[]>`
+      select classroom_id from enrollments
+      where student_id = ${created.id} and status = 'active'
+    `;
+    expect(enrollments).toEqual([{ classroom_id: classroom.id }]);
+  });
+
+  it('rejects a classroom from another school without creating the student', async () => {
+    const [rivalYear] = await client<{ id: string }[]>`
+      insert into academic_years (school_id, year, start_date, end_date)
+      values (${rivalSchoolId}, 2026, '2026-02-01', '2026-12-15')
+      returning id
+    `;
+    const [rivalClassroom] = await client<{ id: string }[]>`
+      insert into classrooms (name, academic_year_id, school_id)
+      values ('Turma Rival E2E', ${rivalYear.id}, ${rivalSchoolId})
+      returning id
+    `;
+    const token = await loginAndGetToken(
+      app,
+      SEEDED_COORDINATOR_EMAIL,
+      SEEDED_COORDINATOR_PASSWORD,
+    );
+
+    try {
+      await request(app.getHttpServer())
+        .post('/students')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          name: 'Aluno Turma Alheia E2E',
+          dateOfBirth: '2021-03-10',
+          classroomId: rivalClassroom.id,
+        })
+        .expect(404);
+
+      const [count] = await client<{ total: number }[]>`
+        select count(*)::int as total from students where name = 'Aluno Turma Alheia E2E'
+      `;
+      expect(count.total).toBe(0);
+    } finally {
+      await client`delete from classrooms where id = ${rivalClassroom.id}`;
+      await client`delete from academic_years where id = ${rivalYear.id}`;
+    }
+  });
 });

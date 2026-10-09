@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
 } from 'class-validator';
 
@@ -33,4 +34,10 @@ export class CreateStudentDto {
   @IsString()
   @MaxLength(40)
   registrationNumber?: string;
+
+  // Matricula o aluno na turma já no cadastro, na mesma transação.
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  classroomId?: string;
 }

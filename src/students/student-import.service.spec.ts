@@ -191,9 +191,7 @@ describe('StudentImportService.previewImport', () => {
   it('moves a registration number already used elsewhere in the network into rowErrors', async () => {
     const { service } = buildService({
       studentRepository: {
-        findRegistrationNumbersInUse: jest
-          .fn()
-          .mockResolvedValue(['2026001']),
+        findRegistrationNumbersInUse: jest.fn().mockResolvedValue(['2026001']),
       },
     });
     const buffer = await buildSpreadsheet([['Maria Silva', '2026001']]);

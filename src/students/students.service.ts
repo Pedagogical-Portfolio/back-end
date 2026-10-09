@@ -5,6 +5,9 @@ import {
   type NewStudent,
 } from '../database/repositories/student.repository';
 import { EducationNetworkRepository } from '../database/repositories/educationNetwork.repository';
+import { ClassroomRepository } from '../database/repositories/classroom.repository';
+import { EnrollmentRepository } from '../database/repositories/enrollment.repository';
+import { TransactionManager } from '../database/transaction-manager';
 import { PaginatedResult } from '../database/repositories/drizzle.repository';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { assertFound } from '../common/utils/assert-found.util';
@@ -16,6 +19,9 @@ export class StudentsService {
   constructor(
     private readonly studentRepository: StudentRepository,
     private readonly educationNetworkRepository: EducationNetworkRepository,
+    private readonly classroomRepository: ClassroomRepository,
+    private readonly enrollmentRepository: EnrollmentRepository,
+    private readonly transactionManager: TransactionManager,
   ) {}
 
   async create(schoolId: string, dto: CreateStudentDto): Promise<Student> {
@@ -25,13 +31,37 @@ export class StudentsService {
       await this.educationNetworkRepository.findBySchoolId(schoolId),
       'Rede de ensino não encontrada',
     );
-    return this.studentRepository.createInSchool(schoolId, {
-      name: dto.name,
-      registrationNumber: dto.registrationNumber,
-      dateOfBirth: dto.dateOfBirth,
-      networkId: network.id,
-      imageConsentGiven,
-      imageConsentDate: imageConsentGiven ? new Date() : null,
+    const classroom = dto.classroomId
+      ? assertFound(
+          await this.classroomRepository.findByIdInSchool(
+            schoolId,
+            dto.classroomId,
+          ),
+          'Turma não encontrada',
+        )
+      : null;
+
+    return this.transactionManager.run(async (tx) => {
+      const student = await this.studentRepository
+        .withTransaction(tx)
+        .createInSchool(schoolId, {
+          name: dto.name,
+          registrationNumber: dto.registrationNumber,
+          dateOfBirth: dto.dateOfBirth,
+          networkId: network.id,
+          imageConsentGiven,
+          imageConsentDate: imageConsentGiven ? new Date() : null,
+        });
+      if (classroom) {
+        await this.enrollmentRepository
+          .withTransaction(tx)
+          .createInSchool(schoolId, {
+            studentId: student.id,
+            classroomId: classroom.id,
+            startDate: new Date(),
+          });
+      }
+      return student;
     });
   }
 
