@@ -21,6 +21,7 @@ import { ListQueryDto } from '../common/dto/list-query.dto';
 import { AcademicYearsService } from './academic-years.service';
 import { CreateAcademicYearDto } from './dto/create-academic-year.dto';
 import { UpdateAcademicYearDto } from './dto/update-academic-year.dto';
+import { UpdateAcademicYearTermsDto } from './dto/update-academic-year-terms.dto';
 
 // Só o Coordenador cria/gerencia ciclos letivos (seção 2.1).
 @ApiTags('Academic Years')
@@ -64,6 +65,25 @@ export class AcademicYearsController {
     @Body() dto: UpdateAcademicYearDto,
   ) {
     return this.academicYearsService.update(schoolId, id, user.userId, dto);
+  }
+
+  @ApiOperation({
+    summary: 'Ajusta as datas das 3 etapas do ciclo letivo, todas de uma vez',
+  })
+  @Audit('AcademicYear.updateTerms', 'AcademicYear')
+  @Patch(':id/terms')
+  updateTerms(
+    @CurrentSchoolId() schoolId: string,
+    @Param('id') id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateAcademicYearTermsDto,
+  ) {
+    return this.academicYearsService.updateTerms(
+      schoolId,
+      id,
+      user.userId,
+      dto,
+    );
   }
 
   @ApiOperation({ summary: 'Ativa ou inativa um ciclo letivo' })
