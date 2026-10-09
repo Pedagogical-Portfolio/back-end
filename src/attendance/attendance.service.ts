@@ -21,9 +21,7 @@ import {
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { SaveAttendanceDto } from './dto/save-attendance.dto';
 
-// 'non_instructional' = feriado/recesso/férias do calendário da escola;
-// 'extra_school_day' = fim de semana que o calendário marcou como sábado
-// letivo (conta como dia de aula de verdade).
+// 'extra_school_day' = fim de semana marcado no calendário como sábado letivo.
 export type DayKind =
   'school' | 'extra_school_day' | 'weekend' | 'non_instructional';
 
@@ -40,10 +38,7 @@ export interface CalendarExceptionView {
   title: string;
 }
 
-// 'complete' = todo aluno matriculado naquele dia tem registro; 'partial' =
-// só alguns (chamada salva pela metade); 'pending' = dia letivo passado sem
-// registro nenhum. null = nada a cobrar (dia futuro, ou não letivo sem
-// registro, ou turma sem aluno naquele dia).
+// 'pending' = dia letivo passado sem registro; null = nada a cobrar.
 export type DayAttendanceStatus = 'complete' | 'partial' | 'pending' | null;
 
 export interface MonthlyDayView extends DayClassification {
@@ -64,9 +59,7 @@ function touchesDay(exception: CalendarExceptionView, date: string): boolean {
   return exception.startDate <= date && exception.endDate >= date;
 }
 
-// Fonte única de "este dia é letivo" — usada pela chamada do dia e pela
-// grade do mês, nunca reimplementada no navegador. Vem só do calendário da
-// escola (feriado/recesso/férias/sábado letivo) + fim de semana.
+// Fonte única de "este dia é letivo" — nunca reimplementar no frontend.
 export function classifyDay(
   date: string,
   exceptions: CalendarExceptionView[],
@@ -122,11 +115,6 @@ function isEnrolledOn(enrollment: Enrollment, date: string): boolean {
   return start <= date && (end === null || end >= date);
 }
 
-// Frequência — Chamada do dia + Mês inteiro (seção 3 da especificação).
-// Escrita sempre do Professor da própria turma; Coordenador tem leitura
-// irrestrita na própria escola (mesmo padrão de DailyLogsService), nunca
-// escrita — a especificação (seção 7) é explícita: "sem nenhum controle
-// de edição" pro Coordenador.
 @Injectable()
 export class AttendanceService {
   constructor(
@@ -231,11 +219,7 @@ export class AttendanceService {
     };
   }
 
-  // Salva só os alunos enviados (chamada parcial é permitida — o dia fica
-  // "incompleta" até todos terem registro). Upsert por (turma, aluno, data):
-  // reenviar corrige em vez de duplicar, graças ao unique constraint.
-  // Dia não letivo (feriado/fim de semana) NÃO bloqueia mais: a tela avisa,
-  // mas a decisão de registrar é do Professor (decisão do usuário).
+  // Chamada parcial é permitida e dia não letivo não bloqueia (decisão do usuário).
   async saveDailyAttendance(
     schoolId: string,
     teacherId: string,

@@ -89,7 +89,6 @@ function buildService(
     ...overrides.enrollmentRepository,
   } as unknown as EnrollmentRepository;
 
-  // Vazio por padrão = nenhuma exceção de calendário no período.
   const calendarEventRepository = {
     findManyInRange: jest.fn().mockResolvedValue([]),
     ...overrides.calendarEventRepository,
@@ -113,7 +112,6 @@ function buildService(
 
 describe('classifyDay', () => {
   it('treats a regular weekday with no calendar exception as a school day', () => {
-    // 2026-01-15 é uma quinta-feira.
     expect(classifyDay('2026-01-15', [])).toEqual({
       isSchoolDay: true,
       kind: 'school',
@@ -122,7 +120,6 @@ describe('classifyDay', () => {
   });
 
   it('marks a plain weekend as non-school, with no event', () => {
-    // 2026-01-17 é um sábado.
     expect(classifyDay('2026-01-17', [])).toEqual({
       isSchoolDay: false,
       kind: 'weekend',
@@ -193,8 +190,6 @@ describe('AttendanceService.saveDailyAttendance', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  // Decisão 1 confirmada: a chamada só conta como feita quando o botão
-  // "Salvar chamada" é usado — confirmedAt preenchido nesse momento.
   it('stamps confirmedAt on every saved record, creating and updating as needed', async () => {
     const { service, attendanceRecordRepository } = buildService({
       attendanceRecordRepository: {
@@ -239,8 +234,6 @@ describe('AttendanceService.saveDailyAttendance', () => {
     );
   });
 
-  // Chamada parcial é permitida (decisão do usuário): só os alunos
-  // marcados são gravados, o resto fica sem registro.
   it('saves only the students sent, leaving the rest without a record', async () => {
     const { service, attendanceRecordRepository } = buildService();
 
@@ -253,8 +246,6 @@ describe('AttendanceService.saveDailyAttendance', () => {
     expect(attendanceRecordRepository.createInSchool).toHaveBeenCalledTimes(1);
   });
 
-  // Mudança de regra pedida pelo usuário: feriado/fim de semana fica em
-  // destaque na tela, mas o Professor pode registrar mesmo assim.
   it('allows saving attendance on a holiday from the school calendar', async () => {
     const { service, attendanceRecordRepository } = buildService({
       calendarEventRepository: {
@@ -282,7 +273,6 @@ describe('AttendanceService.saveDailyAttendance', () => {
   it('allows saving attendance on a plain weekend day', async () => {
     const { service, attendanceRecordRepository } = buildService();
 
-    // 2026-01-17 é um sábado.
     await service.saveDailyAttendance(SCHOOL_ID, TEACHER_ID, {
       classroomId: CLASSROOM_ID,
       date: '2026-01-17',
@@ -292,8 +282,6 @@ describe('AttendanceService.saveDailyAttendance', () => {
     expect(attendanceRecordRepository.createInSchool).toHaveBeenCalled();
   });
 
-  // Justificativa só faz sentido pra falta justificada — enviar uma
-  // justificativa junto de 'present' não deveria vazar pro banco.
   it('discards justification text when the status is not absent_justified', async () => {
     const { service, attendanceRecordRepository } = buildService();
 
@@ -412,7 +400,6 @@ describe('AttendanceService.getMonthlyAttendance', () => {
         event: { title: 'Recesso', category: 'recess' },
       }),
     );
-    // Reunião é evento social — não muda nada na frequência.
     expect(byDate.get('2026-01-14')).toEqual(
       expect.objectContaining({ kind: 'school', event: null }),
     );
@@ -425,13 +412,9 @@ describe('AttendanceService.getMonthlyAttendance', () => {
     const { service } = buildService({
       attendanceRecordRepository: {
         findManyForClassroomInRange: jest.fn().mockResolvedValue([
-          // 15/01: os dois alunos → completa.
           { studentId: 'student-1', date: '2026-01-15' },
           { studentId: 'student-2', date: '2026-01-15' },
-          // 16/01: só um dos dois → incompleta.
           { studentId: 'student-1', date: '2026-01-16' },
-          // 17/01 (sábado comum) com registro → conta como completa ou
-          // incompleta também, mesmo não sendo dia letivo.
           { studentId: 'student-1', date: '2026-01-17' },
         ]),
       } as unknown as Partial<AttendanceRecordRepository>,
@@ -450,9 +433,7 @@ describe('AttendanceService.getMonthlyAttendance', () => {
     expect(statusOf('2026-01-15')).toBe('complete');
     expect(statusOf('2026-01-16')).toBe('partial');
     expect(statusOf('2026-01-17')).toBe('partial');
-    // Dia letivo passado sem nenhum registro → pendente.
     expect(statusOf('2026-01-14')).toBe('pending');
-    // Domingo comum sem registro → nada a cobrar.
     expect(statusOf('2026-01-18')).toBeNull();
   });
 
@@ -481,7 +462,6 @@ describe('AttendanceService.getMonthlyAttendance', () => {
       1,
     );
 
-    // student-2 só entrou dia 20 — dia 15 já está completo só com student-1.
     expect(
       result.days.find((day) => day.date === '2026-01-15')?.attendanceStatus,
     ).toBe('complete');

@@ -12,15 +12,6 @@ import { SaveAttendanceDto } from './dto/save-attendance.dto';
 import { GetDailyAttendanceQueryDto } from './dto/get-daily-attendance-query.dto';
 import { GetMonthlyAttendanceQueryDto } from './dto/get-monthly-attendance-query.dto';
 
-// Escrita só do Professor da própria turma; Coordenador tem leitura
-// irrestrita na própria escola, nunca escrita (seção 7 da especificação —
-// visão de leitura, sem controle de edição). Diretor e Suporte sem
-// acesso — mesmo desenho de daily-logs, dado sensível de menor.
-//
-// "Dia sem aula" não é mais marcado por turma aqui — virou o calendário
-// letivo da escola (feriado/recesso/etc.), gerenciado só pelo Coordenador
-// em /school-calendar e /calendar-events (seção 2.2 do pedido de
-// Calendário). Ver AttendanceService#resolveSchoolDayStatus.
 @ApiTags('Attendance')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

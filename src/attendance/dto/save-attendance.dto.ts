@@ -35,9 +35,6 @@ export class AttendanceItemDto {
   justification?: string;
 }
 
-// "Salvar chamada de hoje" (seção 3.1) — sempre o dia inteiro de uma vez,
-// nunca aluno por aluno; é isso que torna o botão explícito de salvar
-// (decisão 1 confirmada) um upsert idempotente por (turma, aluno, data).
 export class SaveAttendanceDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

@@ -2,8 +2,6 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsUUID, Max, Min } from 'class-validator';
 
-// "Mês inteiro" (seção 3.2) — sempre um mês de calendário, mesmo padrão de
-// navegação "< Setembro 2026 >" do wireframe.
 export class GetMonthlyAttendanceQueryDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
