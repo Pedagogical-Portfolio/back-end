@@ -9,9 +9,6 @@ import { MyChildrenService } from './my-children.service';
 import { ListChildRecordsQueryDto } from './dto/list-child-records-query.dto';
 import { ListChildDailyLogsQueryDto } from './dto/list-child-daily-logs-query.dto';
 
-// Timeline do Responsável (seção 2.1): só leitura, escopada pelos vínculos
-// ativos do próprio guardião. Não usa @CurrentSchoolId (guardian.schoolId é
-// nulo — o escopo vem do VinculoResponsavel).
 @ApiTags('My Children (Guardian)')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

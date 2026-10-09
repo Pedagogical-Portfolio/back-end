@@ -4,9 +4,6 @@ import { IsArray, IsOptional, IsUUID } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
 
 export class ListChildRecordsQueryDto extends PaginationQueryDto {
-  // Um ou mais filhos, em CSV (`?studentIds=a,b`). Vazio = todos os
-  // vinculados. Query string não tem tipo de lista nativo, então a
-  // transformação acontece aqui, e não no controller.
   @ApiPropertyOptional({
     type: String,
     example: 'a1b2c3d4-...,e5f6g7h8-...',

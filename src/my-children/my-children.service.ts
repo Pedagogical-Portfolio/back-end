@@ -34,9 +34,6 @@ function dayRange(date: string): { from: Date; to: Date } {
   };
 }
 
-// Visão do Responsável — escopo derivado do VinculoResponsavel, não de um
-// escolaId fixo (seção 9.1). Todos os métodos partem dos vínculos ativos do
-// próprio guardião autenticado.
 @Injectable()
 export class MyChildrenService {
   constructor(
@@ -52,8 +49,7 @@ export class MyChildrenService {
     const links =
       await this.guardianLinkRepository.findActiveForGuardian(guardianId);
 
-    // Agrupa por escola para manter o filtro de tenant em cada busca de
-    // alunos (um responsável pode ter filhos em escolas diferentes).
+    // Agrupa por escola para manter o filtro de tenant em cada busca.
     const idsBySchool = new Map<string, string[]>();
     for (const link of links) {
       const ids = idsBySchool.get(link.schoolId) ?? [];
@@ -81,9 +77,7 @@ export class MyChildrenService {
       await this.guardianLinkRepository.findActiveForGuardian(guardianId);
     const linkedStudentIds = links.map((link) => link.studentId);
 
-    // Os ids pedidos são interseccionados com os vínculos ativos: qualquer
-    // id que não seja de um filho deste guardião simplesmente não entra —
-    // nunca vaza registro de outro aluno.
+    // Interseção com os vínculos ativos: id de aluno de outra família nunca entra.
     const targetIds = studentIds?.length
       ? linkedStudentIds.filter((id) => studentIds.includes(id))
       : linkedStudentIds;
@@ -93,8 +87,6 @@ export class MyChildrenService {
       params,
     );
 
-    // As competências acompanham o registro para o Responsável ver o que foi
-    // trabalhado — e para o relatório imprimível montar o quadro da BNCC.
     const observed =
       await this.pedagogicalRecordCompetencyRepository.findObservedForRecords(
         result.data.map((record) => record.id),
@@ -106,8 +98,6 @@ export class MyChildrenService {
       byRecord.set(item.pedagogicalRecordId, list);
     }
 
-    // Quem registrou: para o Responsável, saber que foi a "Prof. Ana" é
-    // parte da informação — só o teacherId não diz nada a ele.
     const teachers = await this.userRepository.findManyByIds([
       ...new Set(result.data.map((record) => record.teacherId)),
     ]);
@@ -125,10 +115,7 @@ export class MyChildrenService {
     };
   }
 
-  // Aba "Diário" do Acompanhamento — lançamentos de sono/alimentação/
-  // higiene/humor de um filho num dia. 404 em vez de 403 se o aluno não for
-  // vinculado a este responsável — mesmo racional de `buildGrowthMap`
-  // abaixo, nunca confirma a existência de um aluno de outra família.
+  // 404 (não 403): nunca confirma a existência de aluno de outra família.
   async listDailyLogs(
     guardianId: string,
     studentId: string,
@@ -150,12 +137,7 @@ export class MyChildrenService {
     );
   }
 
-  // Mapa de crescimento por Campo de Experiência de um filho — mesma
-  // agregação usada no relatório do Professor (buildGrowthMap), sobre o
-  // histórico completo (sem filtro de período: aqui é "como meu filho está
-  // hoje", não um documento fechado de uma janela de tempo). 404 em vez de
-  // 403 se o aluno não for vinculado a este responsável — nunca confirma a
-  // existência de um aluno de outra família.
+  // Histórico completo (sem período); 404 (não 403) para aluno de outra família.
   async buildGrowthMap(
     guardianId: string,
     studentId: string,
