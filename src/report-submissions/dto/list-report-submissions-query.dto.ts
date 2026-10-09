@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsOptional, IsUUID } from 'class-validator';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { REPORT_SUBMISSION_TYPES } from '../report-submission-types.const';
 
 export const REPORT_SUBMISSION_STATUSES = [
   'pending',
@@ -30,4 +31,9 @@ export class ListReportSubmissionsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn(REPORT_SUBMISSION_STATUSES)
   status?: (typeof REPORT_SUBMISSION_STATUSES)[number];
+
+  @ApiPropertyOptional({ enum: REPORT_SUBMISSION_TYPES })
+  @IsOptional()
+  @IsIn(REPORT_SUBMISSION_TYPES)
+  type?: (typeof REPORT_SUBMISSION_TYPES)[number];
 }

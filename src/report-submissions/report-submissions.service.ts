@@ -18,6 +18,10 @@ import {
 import { NotificationsService } from '../notifications/notifications.service';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { ListReportSubmissionsQueryDto } from './dto/list-report-submissions-query.dto';
+import {
+  REPORT_SUBMISSION_TYPE_LABELS,
+  type ReportSubmissionType,
+} from './report-submission-types.const';
 import { assertAcceptedMimeType } from '../common/utils/assert-accepted-mime-type.util';
 import { assertOwnedOrNotFound } from '../common/utils/assert-owned-or-not-found.util';
 import { assertFound } from '../common/utils/assert-found.util';
@@ -99,6 +103,10 @@ export class ReportSubmissionsService {
     return { total, awaitingReview, deliveryRate, byStatus };
   }
 
+  private typeLabel(type: string): string {
+    return REPORT_SUBMISSION_TYPE_LABELS[type as ReportSubmissionType] ?? type;
+  }
+
   // Quem aprovou/devolveu não aparecia em lugar nenhum da interface, embora
   // já estivesse salvo (reviewedById) — numa escola com mais de um
   // Coordenador/Diretor revisando, não dava pra saber quem tomou a decisão
@@ -145,6 +153,7 @@ export class ReportSubmissionsService {
         teacherId: query.teacherId,
         classroomId: query.classroomId,
         status: query.status,
+        type: query.type,
       },
     );
     return {
@@ -178,6 +187,7 @@ export class ReportSubmissionsService {
         reportCycleId: query.reportCycleId,
         classroomId: query.classroomId,
         status: query.status,
+        type: query.type,
         teacherId,
       },
     );
@@ -283,7 +293,7 @@ export class ReportSubmissionsService {
       {
         type: 'report_submission_submitted',
         title: 'Relatório entregue',
-        body: `Um professor entregou o relatório do ciclo.`,
+        body: `Um professor entregou o bloco de ${this.typeLabel(updated.type)} do ciclo.`,
         entityType: 'ReportSubmission',
         entityId: updated.id,
       },
@@ -344,8 +354,8 @@ export class ReportSubmissionsService {
         type: 'report_submission_approved',
         title: 'Relatório aprovado',
         body: cycle
-          ? `O relatório do ciclo "${cycle.title}" foi aprovado.`
-          : 'Seu relatório foi aprovado.',
+          ? `O bloco de ${this.typeLabel(updated.type)} do ciclo "${cycle.title}" foi aprovado.`
+          : `Seu bloco de ${this.typeLabel(updated.type)} foi aprovado.`,
         entityType: 'ReportSubmission',
         entityId: updated.id,
       },
@@ -387,8 +397,8 @@ export class ReportSubmissionsService {
         type: 'report_submission_returned',
         title: 'Relatório devolvido',
         body: cycle
-          ? `O relatório do ciclo "${cycle.title}" foi devolvido: ${reason}`
-          : `Seu relatório foi devolvido: ${reason}`,
+          ? `O bloco de ${this.typeLabel(updated.type)} do ciclo "${cycle.title}" foi devolvido: ${reason}`
+          : `Seu bloco de ${this.typeLabel(updated.type)} foi devolvido: ${reason}`,
         entityType: 'ReportSubmission',
         entityId: updated.id,
       },

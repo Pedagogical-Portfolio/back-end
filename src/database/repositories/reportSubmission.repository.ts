@@ -14,6 +14,7 @@ export interface ReportSubmissionFilters {
   teacherId?: string;
   classroomId?: string;
   status?: string;
+  type?: string;
 }
 
 @Injectable()
@@ -52,6 +53,9 @@ export class ReportSubmissionRepository extends TenantScopedRepository<
     }
     if (filters.status) {
       conditions.push(eq(reportSubmissions.status, filters.status));
+    }
+    if (filters.type) {
+      conditions.push(eq(reportSubmissions.type, filters.type));
     }
     return this.findMany({ ...params, where: and(...conditions) });
   }
