@@ -1,0 +1,40 @@
+# Blueprint do Render (backend). Segredos ficam fora do repositório: os
+# `sync: false` são pedidos no painel ao criar o serviço; os
+# `generateValue: true` o próprio Render gera. Passo a passo em
+# OPERATIONS.md, seção "Deploy".
+services:
+  - type: web
+    name: portfolio-pedagogico-api
+    runtime: node
+    plan: free
+    # Mais perto do Supabase (us-east-1 ou sa-east-1): cada requisição faz
+    # várias idas ao banco (transação do RLS + consultas).
+    region: virginia
+    # --include=dev: com NODE_ENV=production o npm pularia as
+    # devDependencies, e o `nest build` depende delas.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /health
+    # Migrations são aplicadas à mão, revisadas, antes do deploy
+    # (OPERATIONS.md, seção 4) — um deploy automático a cada push poderia
+    # subir código que espera uma coluna que ainda não existe.
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_STORAGE_BUCKET
+        value: portfolio-pedagogico
+      - key: MAINTENANCE_MODE
+        value: "false"
