@@ -16,11 +16,7 @@ import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { NotificationsService } from './notifications.service';
 
-// Sino de notificações — Professor, Diretor e Coordenador recebem eventos
-// de EntregaRelatorio (Bloco 2); Coordenador também revisa/aprova entregas
-// (mesmo @Roles do ReportSubmissionsController), então também é avisado.
-// Não é @Audit(): ler/marcar a própria notificação não é uma "ação de
-// escrita relevante" sobre dado de negócio.
+// Sem @Audit: ler/marcar a própria notificação não é escrita de negócio.
 @ApiTags('Notifications')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

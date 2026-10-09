@@ -23,11 +23,6 @@ export interface NotifyInput {
   entityId?: string;
 }
 
-// Notificação in-app (sino com badge) — não é push real: sem service
-// worker push, sem VAPID, sem scheduler externo (Bloco 2, "Notificações de
-// relatórios", decidido para esta fatia). Cobre os 4 eventos disparados por
-// ação; o lembrete de 3 dias antes do prazo depende de um cron que o
-// projeto não tem hoje e fica fora daqui.
 @Injectable()
 export class NotificationsService {
   constructor(
