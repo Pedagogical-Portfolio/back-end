@@ -7,6 +7,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentSchoolId } from '../auth/decorators/current-school-id.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Audit } from '../common/decorators/audit.decorator';
+import { SkipRlsContext } from '../common/decorators/skip-rls-context.decorator';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { GuardianLinksService } from './guardian-links.service';
 import { CreateGuardianInviteDto } from './dto/create-guardian-invite.dto';
@@ -56,6 +57,10 @@ export class GuardianInvitesController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('guardian')
   @Audit('GuardianInvite.redeem', 'GuardianLink')
+  // Fora do RLS: o convite pertence a uma escola à qual o Responsável ainda
+  // não está vinculado (nenhuma política deixaria ele ler o convite). A
+  // validação é da aplicação — código hasheado, uso único, com validade.
+  @SkipRlsContext()
   @Post('redeem')
   redeem(
     @CurrentUser() user: AuthenticatedUser,

@@ -10,6 +10,7 @@ import { HealthController } from './health/health.controller';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { ResponseEnvelopeInterceptor } from './common/interceptors/response-envelope.interceptor';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
+import { RlsContextInterceptor } from './common/interceptors/rls-context.interceptor';
 import { StudentsModule } from './students/students.module';
 import { AcademicYearsModule } from './academic-years/academic-years.module';
 import { SchoolCalendarModule } from './school-calendar/school-calendar.module';
@@ -108,6 +109,9 @@ import { MaintenanceGuard } from './common/guards/maintenance.guard';
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
+    // Por último = mais interno: só o handler roda dentro da transação com
+    // RLS; auditoria e envelope rodam depois do commit (ver o interceptor).
+    { provide: APP_INTERCEPTOR, useClass: RlsContextInterceptor },
   ],
 })
 export class AppModule {}

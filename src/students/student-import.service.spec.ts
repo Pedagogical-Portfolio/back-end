@@ -42,7 +42,7 @@ function buildService(
       ),
     );
   const enrollCreateMany = jest.fn().mockResolvedValue([]);
-  const findManyByRegistrationNumbers = jest.fn().mockResolvedValue([]);
+  const findRegistrationNumbersInUse = jest.fn().mockResolvedValue([]);
   const findByIdInSchool = jest.fn().mockResolvedValue({ id: 'classroom-1' });
   const createInSchool = jest
     .fn()
@@ -52,10 +52,10 @@ function buildService(
     .mockResolvedValue({ id: 'year-1' });
 
   const studentRepository = {
-    findManyByRegistrationNumbers,
+    findRegistrationNumbersInUse,
     withTransaction: jest.fn().mockReturnValue({
       createMany,
-      findManyByRegistrationNumbers,
+      findRegistrationNumbersInUse,
     }),
     ...overrides.studentRepository,
   } as unknown as StudentRepository;
@@ -101,7 +101,7 @@ function buildService(
     ),
     createMany,
     enrollCreateMany,
-    findManyByRegistrationNumbers,
+    findRegistrationNumbersInUse,
     findByIdInSchool,
     createInSchool,
     findAcademicYearByIdInSchool,
@@ -196,9 +196,9 @@ describe('StudentImportService.previewImport', () => {
   it('moves a registration number already used elsewhere in the network into rowErrors', async () => {
     const { service } = buildService({
       studentRepository: {
-        findManyByRegistrationNumbers: jest
+        findRegistrationNumbersInUse: jest
           .fn()
-          .mockResolvedValue([{ registrationNumber: '2026001' }]),
+          .mockResolvedValue(['2026001']),
       },
     });
     const buffer = await buildSpreadsheet([['Maria Silva', '2026001']]);
@@ -369,9 +369,9 @@ describe('StudentImportService.confirmImport', () => {
       studentRepository: {
         withTransaction: jest.fn().mockReturnValue({
           createMany: jest.fn(),
-          findManyByRegistrationNumbers: jest
+          findRegistrationNumbersInUse: jest
             .fn()
-            .mockResolvedValue([{ registrationNumber: '2026001' }]),
+            .mockResolvedValue(['2026001']),
         }),
       },
     });

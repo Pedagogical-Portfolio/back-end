@@ -12,20 +12,15 @@ import { EnrollmentRepository } from '../database/repositories/enrollment.reposi
 import { TransactionManager } from '../database/transaction-manager';
 import { assertAcceptedMimeType } from '../common/utils/assert-accepted-mime-type.util';
 import { assertFound } from '../common/utils/assert-found.util';
+import {
+  type ImportRowError,
+  rowError,
+  sanitizeCell,
+  cellText,
+} from '../common/utils/xlsx-import.util';
 import { ConfirmImportDto } from './dto/confirm-import.dto';
 
-// Erro de linha no formato do contrato de erro do projeto
-// (`details: [{ field, issue }]`) — em vez de um canal paralelo que o
-// exception filter global descartaria. `field` carrega a linha COMO A
-// PESSOA VÊ no Excel (1-based, contando o cabeçalho).
-export interface ImportRowError {
-  field: string;
-  issue: string;
-}
-
-function rowError(row: number, issue: string): ImportRowError {
-  return { field: `Linha ${row}`, issue };
-}
+export type { ImportRowError };
 
 export interface ImportStudentRow {
   name: string;
@@ -54,31 +49,6 @@ const ACCEPTED_MIME_TYPES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.ms-excel',
 ];
-
-// Uma célula que começa com =, +, - ou @ é interpretada como fórmula ao
-// reabrir o arquivo noutro Excel (CSV/formula injection). O dado é nome de
-// criança, nunca fórmula — neutraliza-se o prefixo antes de gravar.
-function sanitizeCell(value: string): string {
-  const trimmed = value.trim();
-  return /^[=+\-@]/.test(trimmed) ? `'${trimmed}` : trimmed;
-}
-
-function cellText(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  if (
-    typeof value === 'object' &&
-    'text' in (value as Record<string, unknown>)
-  ) {
-    return String((value as { text: unknown }).text ?? '');
-  }
-  if (
-    typeof value === 'object' &&
-    'result' in (value as Record<string, unknown>)
-  ) {
-    return String((value as { result: unknown }).result ?? '');
-  }
-  return String(value);
-}
 
 @Injectable()
 export class StudentImportService {
@@ -328,17 +298,11 @@ export class StudentImportService {
     studentRepository: StudentRepository = this.studentRepository,
   ): Promise<Set<string>> {
     if (rows.length === 0) return new Set();
-    const existing = await studentRepository.findManyByRegistrationNumbers(
-      networkId,
-      rows.map((row) => row.registrationNumber),
-    );
     return new Set(
-      existing
-        .map((student) => student.registrationNumber)
-        .filter(
-          (registrationNumber): registrationNumber is string =>
-            registrationNumber !== null,
-        ),
+      await studentRepository.findRegistrationNumbersInUse(
+        networkId,
+        rows.map((row) => row.registrationNumber),
+      ),
     );
   }
 }

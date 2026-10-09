@@ -31,6 +31,9 @@ import { AcademicTermRepository } from './repositories/academicTerm.repository';
 import { AssessmentActionRepository } from './repositories/assessmentAction.repository';
 import { AssessmentEntryRepository } from './repositories/assessmentEntry.repository';
 import { SystemSettingsRepository } from './repositories/systemSettings.repository';
+import { AttendanceRecordRepository } from './repositories/attendanceRecord.repository';
+import { ClassContentRepository } from './repositories/classContent.repository';
+import { ClassContentHighlightRepository } from './repositories/classContentHighlight.repository';
 import { TransactionManager } from './transaction-manager';
 
 const REPOSITORIES = [
@@ -61,6 +64,9 @@ const REPOSITORIES = [
   AssessmentActionRepository,
   AssessmentEntryRepository,
   SystemSettingsRepository,
+  AttendanceRecordRepository,
+  ClassContentRepository,
+  ClassContentHighlightRepository,
 ];
 
 @Global()
@@ -73,7 +79,10 @@ const REPOSITORIES = [
       useFactory: (configService: ConfigService) => {
         const connectionString =
           configService.getOrThrow<string>('DATABASE_URL');
-        return postgres(connectionString);
+        // prepare: false — o pooler do Supabase em modo transação (porta
+        // 6543, o recomendado pra produção) não suporta prepared statements.
+        // Custo desprezível na escala do piloto.
+        return postgres(connectionString, { prepare: false });
       },
     },
     {

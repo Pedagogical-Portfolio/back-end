@@ -1,6 +1,7 @@
 import { PgTable, PgColumn } from 'drizzle-orm/pg-core';
 import { SQL, asc, desc, eq, sql } from 'drizzle-orm';
 import { DrizzleDatabase } from '../database.types';
+import { currentRequestTransaction } from '../rls-context';
 
 export interface PaginationParams {
   page?: number;
@@ -34,10 +35,25 @@ export abstract class DrizzleRepository<
   TSelect,
   TInsert,
 > {
+  private readonly baseDb: DrizzleDatabase;
+  // Fixado por withTransaction() — tem prioridade sobre a transação da
+  // requisição (é uma transação explícita, aninhada nela quando existe).
+  private pinnedDb?: DrizzleDatabase;
+
   protected constructor(
-    protected readonly db: DrizzleDatabase,
+    baseDb: DrizzleDatabase,
     protected readonly table: TTable,
-  ) {}
+  ) {
+    this.baseDb = baseDb;
+  }
+
+  // Transação explícita > transação da requisição autenticada (onde valem
+  // as políticas de RLS — ver rls-context.ts) > pool. Fora de uma requisição
+  // autenticada (login, aceite de convite, seed, scripts) cai no pool, como
+  // dono das tabelas.
+  protected get db(): DrizzleDatabase {
+    return this.pinnedDb ?? currentRequestTransaction() ?? this.baseDb;
+  }
 
   // Chaves de ordenação aceitas por este repositório, mapeadas pra coluna
   // real correspondente — cada subclasse concreta que expõe ordenação
@@ -63,7 +79,7 @@ export abstract class DrizzleRepository<
     // generic TTable cast in findById above).
 
     const clone = Object.create(Object.getPrototypeOf(this) as object) as this;
-    return Object.assign(clone, this, { db: tx });
+    return Object.assign(clone, this, { pinnedDb: tx });
   }
 
   async findById(id: string): Promise<TSelect | undefined> {

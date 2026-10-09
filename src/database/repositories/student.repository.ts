@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, inArray } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { TenantScopedRepository } from './tenant-scoped.repository';
 import type { PaginatedResult, PaginationParams } from './drizzle.repository';
 import { students } from '../schema';
@@ -39,22 +39,24 @@ export class StudentRepository extends TenantScopedRepository<
   // Matrículas já usadas na REDE — base da checagem de duplicidade da
   // importação. Escopo é a rede (não a escola) porque a matrícula é única
   // por secretaria: o mesmo aluno não pode entrar duas vezes em escolas
-  // diferentes da mesma rede.
-  async findManyByRegistrationNumbers(
+  // diferentes da mesma rede. Passa pela função
+  // registration_numbers_in_use_in_network (migration 0028): com RLS, a
+  // escola não enxerga alunos de outras escolas da rede, então a função
+  // devolve SÓ os números já usados — nenhum dado do aluno de outra escola.
+  async findRegistrationNumbersInUse(
     networkId: string,
     registrationNumbers: string[],
-  ): Promise<Student[]> {
+  ): Promise<string[]> {
     if (registrationNumbers.length === 0) {
       return [];
     }
-    return this.db
-      .select()
-      .from(students)
-      .where(
-        and(
-          eq(students.networkId, networkId),
-          inArray(students.registrationNumber, registrationNumbers),
-        ),
-      );
+    const rows = await this.db.execute<{ registration_number: string }>(sql`
+      select registration_number
+      from registration_numbers_in_use_in_network(
+        ${networkId}::uuid,
+        ${registrationNumbers}::text[]
+      ) as registration_number
+    `);
+    return rows.map((row) => row.registration_number);
   }
 }
