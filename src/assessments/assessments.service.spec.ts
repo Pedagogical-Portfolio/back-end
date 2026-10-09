@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AssessmentsService } from './assessments.service';
 import type { AssessmentActionRepository } from '../database/repositories/assessmentAction.repository';
 import type { AssessmentEntryRepository } from '../database/repositories/assessmentEntry.repository';
@@ -16,6 +16,17 @@ import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 const SCHOOL_ID = 'school-1';
 const CLASSROOM_ID = 'classroom-1';
 const TERM_ID = 'term-1';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Janela aberta por padrão (±1 ano a partir de agora) — os testes de
+// saveEntries que não são sobre a janela em si não precisam pensar em data.
+const OPEN_TERM = {
+  id: TERM_ID,
+  ordinal: 1,
+  label: '1ª Etapa',
+  startDate: new Date(Date.now() - 365 * DAY_MS),
+  endDate: new Date(Date.now() + 365 * DAY_MS),
+};
 
 function teacher(userId = 'teacher-1'): AuthenticatedUser {
   return {
@@ -82,10 +93,8 @@ function buildService(
   } as unknown as AssessmentEntryRepository;
 
   const academicTermRepository = {
-    findByIdInSchool: jest.fn().mockResolvedValue({ id: TERM_ID, ordinal: 1 }),
-    findByAcademicYear: jest
-      .fn()
-      .mockResolvedValue([{ id: TERM_ID, ordinal: 1, label: '1ª Etapa' }]),
+    findByIdInSchool: jest.fn().mockResolvedValue(OPEN_TERM),
+    findByAcademicYear: jest.fn().mockResolvedValue([OPEN_TERM]),
     ...overrides.academicTermRepository,
   } as unknown as AcademicTermRepository;
 
@@ -142,7 +151,7 @@ function buildService(
   } as unknown as SchoolRepository;
 
   const academicYearRepository = {
-    findActive: jest.fn().mockResolvedValue({ id: 'ay-1', year: 2026 }),
+    findCurrent: jest.fn().mockResolvedValue({ id: 'ay-1', year: 2026 }),
     findByIdInSchool: jest.fn().mockResolvedValue({ id: 'ay-1', year: 2026 }),
   } as unknown as AcademicYearRepository;
 
@@ -245,6 +254,42 @@ describe('AssessmentsService.saveEntries', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  it('rejects saving to a term that has not started yet', async () => {
+    const { service } = buildService({
+      academicTermRepository: {
+        findByIdInSchool: jest.fn().mockResolvedValue({
+          ...OPEN_TERM,
+          startDate: new Date(Date.now() + 10 * DAY_MS),
+        }),
+      },
+    });
+
+    await expect(
+      service.saveEntries(SCHOOL_ID, teacher(), CLASSROOM_ID, {
+        termId: TERM_ID,
+        entries: [{ studentId: 's1', actionId: 'a1', situation: 'C' }],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('rejects saving to a term that has already ended', async () => {
+    const { service } = buildService({
+      academicTermRepository: {
+        findByIdInSchool: jest.fn().mockResolvedValue({
+          ...OPEN_TERM,
+          endDate: new Date(Date.now() - 10 * DAY_MS),
+        }),
+      },
+    });
+
+    await expect(
+      service.saveEntries(SCHOOL_ID, teacher(), CLASSROOM_ID, {
+        termId: TERM_ID,
+        entries: [{ studentId: 's1', actionId: 'a1', situation: 'C' }],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('upserts the cells with the term and the author who filled them', async () => {
     const { service, assessmentEntryRepository } = buildService();
 
@@ -287,7 +332,7 @@ describe('AssessmentsService.buildStudentOfficialReport', () => {
       's1',
     );
 
-    expect(academicYearRepository.findActive).toHaveBeenCalledWith(SCHOOL_ID);
+    expect(academicYearRepository.findCurrent).toHaveBeenCalledWith(SCHOOL_ID);
     expect(report.academicYear).toBe(2026);
     expect(report.teacherNames).toEqual(['Camila']);
     expect(report.schoolName).toBe('Escola X');

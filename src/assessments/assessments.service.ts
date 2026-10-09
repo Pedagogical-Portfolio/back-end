@@ -1,5 +1,10 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { assertFound } from '../common/utils/assert-found.util';
+import { todayDateString } from '../common/utils/today-date.util';
 import {
   AssessmentActionRepository,
   type AssessmentAction,
@@ -139,18 +144,39 @@ export class AssessmentsService {
     );
   }
 
+  // Janela de data nova (não existia controle nenhum antes): a Etapa só
+  // aceita lançamento dentro do seu próprio período — abre e fecha sozinha
+  // conforme startDate/endDate (seção 3 do pedido de Calendário), nunca um
+  // controle manual à parte. Continua podendo VISUALIZAR uma etapa fechada
+  // (buildClassroomMatrix não chama isto) — só a escrita é bloqueada.
+  private assertTermIsOpen(term: AcademicTerm): void {
+    const today = todayDateString();
+    const startDate = term.startDate.toISOString().slice(0, 10);
+    const endDate = term.endDate.toISOString().slice(0, 10);
+    if (today < startDate) {
+      throw new BadRequestException(
+        `${term.label} ainda não começou — abre em ${startDate}.`,
+      );
+    }
+    if (today > endDate) {
+      throw new BadRequestException(
+        `${term.label} já foi encerrada em ${endDate}.`,
+      );
+    }
+  }
+
   // Sem academicYearId informado, usa o ciclo vigente (ver
-  // AcademicYearRepository.findActive).
+  // AcademicYearRepository.findCurrent).
   private async resolveAcademicYearId(
     schoolId: string,
     academicYearId?: string,
   ): Promise<string> {
     if (academicYearId) return academicYearId;
-    const active = assertFound(
-      await this.academicYearRepository.findActive(schoolId),
+    const current = assertFound(
+      await this.academicYearRepository.findCurrent(schoolId),
       'Nenhum ciclo letivo vigente nesta escola',
     );
-    return active.id;
+    return current.id;
   }
 
   async listTerms(
@@ -221,10 +247,11 @@ export class AssessmentsService {
   ): Promise<AssessmentEntry[]> {
     await this.assertTeacherOwnsClassroom(schoolId, user, classroomId);
 
-    assertFound(
+    const term = assertFound(
       await this.academicTermRepository.findByIdInSchool(schoolId, dto.termId),
       'Etapa não encontrada',
     );
+    this.assertTermIsOpen(term);
 
     // Só alunos matriculados NESTA turma podem ser avaliados por ela — sem
     // isso um id de aluno de outra turma no corpo do request gravaria uma
