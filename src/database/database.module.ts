@@ -79,9 +79,7 @@ const REPOSITORIES = [
       useFactory: (configService: ConfigService) => {
         const connectionString =
           configService.getOrThrow<string>('DATABASE_URL');
-        // prepare: false — o pooler do Supabase em modo transação (porta
-        // 6543, o recomendado pra produção) não suporta prepared statements.
-        // Custo desprezível na escala do piloto.
+        // prepare: false — o pooler do Supabase em modo transação não suporta prepared statements.
         return postgres(connectionString, { prepare: false });
       },
     },

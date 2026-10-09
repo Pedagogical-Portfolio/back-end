@@ -25,9 +25,6 @@ export class ReportCycleRepository extends TenantScopedRepository<
     status: reportCycles.status,
   };
 
-  // Chave de upsert de ReportCyclesService.syncFromTerms() — 0-ou-1
-  // resultado sempre, por causa do índice único (schoolId, academicTermId)
-  // (mesmo padrão de CalendarEventRepository.findBySource).
   async findByAcademicTermId(
     schoolId: string,
     academicTermId: string,
@@ -42,9 +39,6 @@ export class ReportCycleRepository extends TenantScopedRepository<
     return result.data[0];
   }
 
-  // Usado por ReportCyclesService.backfillForClassroomAssignment() — no
-  // máximo 3 ciclos abertos por ano letivo (1 por Etapa), nunca precisa de
-  // paginação de verdade.
   async findOpenByAcademicYear(
     schoolId: string,
     academicYearId: string,

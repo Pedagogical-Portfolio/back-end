@@ -31,9 +31,6 @@ export class ReportSubmissionRepository extends TenantScopedRepository<
     status: reportSubmissions.status,
   };
 
-  // Usado tanto pelo painel do Diretor/Coordenador (sem teacherId) quanto
-  // por "minhas entregas" do Professor (teacherId sempre o próprio id) —
-  // um único método parametrizado em vez de dois quase iguais.
   findManyFiltered(
     schoolId: string,
     params: PaginationParams,
@@ -60,10 +57,6 @@ export class ReportSubmissionRepository extends TenantScopedRepository<
     return this.findMany({ ...params, where: and(...conditions) });
   }
 
-  // Contagem agregada por status (GROUP BY no banco, não fetch+filter em
-  // memória) — usado pelos badges da Home do Coordenador/Diretor. Volume de
-  // linhas cresce com professores×ciclos ao longo do tempo, diferente da
-  // contagem de comunicados do Responsável (que cabe no teto de 100).
   async countByStatus(
     schoolId: string,
     filters: { reportCycleId?: string } = {},

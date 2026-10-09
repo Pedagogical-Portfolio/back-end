@@ -41,21 +41,13 @@ import {
 const SALT_ROUNDS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-// Tudo abaixo é calculado a partir de "agora", não de datas fixas de 2026 —
-// esta seed é pensada para ser rodada de novo pouco antes de uma
-// demonstração (ex.: defesa de TCC) em qualquer data futura, e o ciclo
-// letivo "atual", os registros recentes e os prazos vencidos/a vencer
-// precisam continuar fazendo sentido nesse dia, não só em agosto de 2026.
+// Tudo relativo a "agora": a seed é rodada de novo antes de cada demonstração.
 const now = new Date();
 function daysFromNow(offsetDays: number): Date {
   return new Date(now.getTime() + offsetDays * DAY_MS);
 }
 
-// Mesma convenção de "hoje" que o backend usa pra travar data futura em
-// Frequência (attendance.service.ts#todayDateString) — UTC, não fuso
-// local. Usar a mesma base aqui evita que uma data "de ontem" na máquina
-// que roda a seed vire "de amanhã" pro backend, num fuso negativo como o
-// do Brasil.
+// "Hoje" em UTC, como o backend.
 function toDateOnly(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
@@ -63,11 +55,6 @@ function isWeekend(dateOnly: string): boolean {
   const day = new Date(`${dateOnly}T00:00:00Z`).getUTCDay();
   return day === 0 || day === 6;
 }
-// Os N dias úteis mais recentes até (e incluindo) referenceDate, nunca fim
-// de semana, em ordem cronológica — usado pra popular Frequência/Conteúdo
-// diário com dado pequeno e plausível. Parametrizado por referenceDate (não
-// fixo em "hoje") porque a amostra agora precisa cair dentro da 1ª Etapa,
-// que fica inteira no passado (ver comentário mais abaixo).
 function lastSchoolDaysBefore(referenceDate: Date, count: number): string[] {
   const result: string[] = [];
   let offset = 0;
@@ -80,8 +67,6 @@ function lastSchoolDaysBefore(referenceDate: Date, count: number): string[] {
   }
   return result.reverse();
 }
-// Primeiro sábado em ou depois de referenceDate — usado só pra posicionar o
-// evento "Sábado letivo" do calendário escolar num dia que de fato é sábado.
 function nextSaturday(referenceDate: Date): Date {
   const result = new Date(referenceDate);
   while (result.getUTCDay() !== 6) {
@@ -112,27 +97,9 @@ const INFORMATIVE_DESCRIPTIONS = [
   'A família comunicou alteração no responsável autorizado a buscar a criança.',
 ];
 
-// Bootstrap de ambiente novo (seção 9.2): não existe endpoint público de
-// auto-cadastro de Coordenador/Suporte — esses usuários só nascem aqui.
-// Todos os dados abaixo são fictícios, nunca dados reais de criança
-// (Riscos e Considerações Éticas, seção 10 da proposta).
-//
-// Escopo DELIBERADAMENTE pequeno e fixo (não é o catálogo completo do
-// sistema): 1 conta por papel de gestão (Diretor/Coordenador/Pedagogo/
-// Suporte), 1 Professor com exatamente 1 turma, alunos matriculados já com
-// registro de Frequência, Conteúdo diário e Avaliação BNCC da 1ª Etapa —
-// pensado pra um teste com os profissionais já em cima do sistema
-// "completo" (histórico populado), não de uma base vazia. Nomes de pessoa
-// reais e distintos, pra dar pra reconhecer QUAL card é qual aluno durante
-// um teste manual — não gerar volume. Rodar de novo a qualquer momento
-// (TRUNCATE CASCADE abaixo) sempre volta a este mesmo estado pequeno e
-// previsível.
+// Dados fictícios, escopo pequeno e fixo; rodar de novo sempre volta a este estado.
 async function seed() {
-  // TRUNCATE CASCADE abaixo apaga TUDO antes de repovoar com dado
-  // fictício — rodar isso contra produção não seria só "misturar dado de
-  // teste", seria apagar dado real primeiro. Mesmo sinal (NODE_ENV) que
-  // main.ts já usa pra desligar o Swagger em produção — precisa estar
-  // setado no host de produção pra esta guarda funcionar (ver OPERATIONS.md).
+  // TRUNCATE CASCADE apagaria dado real: proibido em produção.
   if (process.env.NODE_ENV === 'production') {
     console.error(
       'Seed de dados fictícios recusado: NODE_ENV=production. ' +
@@ -150,13 +117,6 @@ async function seed() {
   const db = drizzle(client, { schema });
 
   console.log('Limpando dados existentes...');
-  // Roda de novo a qualquer momento sem herdar lixo de sessões manuais de
-  // teste (ou de rodadas do backend e2e, que criam turma/aluno de verdade
-  // contra este mesmo banco — ver test/*.e2e-spec.ts) — importante pra
-  // sempre poder voltar a um estado conhecido pouco antes de uma
-  // demonstração ao vivo. Tabelas novas de Frequência/Conteúdo diário
-  // listadas explicitamente, mesmo que TRUNCATE CASCADE já as alcançasse
-  // via FK em classrooms/students.
   await client`
     TRUNCATE TABLE
       education_networks, academic_terms, assessment_actions,
@@ -174,11 +134,7 @@ async function seed() {
 
   console.log('Criando rede de ensino, escola-piloto e usuários...');
 
-  // Identidade institucional preenchida de propósito para a demonstração
-  // exercitar o Cenário 2 da seção 8 (cabeçalho com logo/textos) — mas com
-  // instituição FICTÍCIA: nada no código é específico de nenhuma
-  // prefeitura real. A estrutura das linhas espelha a do documento oficial
-  // de referência (marca, prefeitura, estado, secretaria, endereço).
+  // Instituição fictícia: nada no código é específico de uma prefeitura real.
   const [network] = await db
     .insert(educationNetworks)
     .values({
@@ -200,11 +156,7 @@ async function seed() {
     })
     .returning();
 
-  // Senhas de demonstração: os 5 e-mails/senhas de papel de gestão abaixo
-  // são fixos de propósito (testes e2e do backend dependem literalmente
-  // deles — ver `backend/test/*.e2e-spec.ts`). Contas auxiliares de
-  // responsável reaproveitam a MESMA senha do papel (guardian123) pra não
-  // exigir decorar uma senha por pessoa numa demonstração ao vivo.
+  // E-mails e senhas fixos: os testes e2e dependem deles.
   const [
     coordinatorPasswordHash,
     supportPasswordHash,
@@ -251,10 +203,6 @@ async function seed() {
     })
     .returning();
 
-  // Pedagogo — papel distinto de Diretor (não é um apelido dele): só lê e
-  // aprova/devolve entregas de relatório (mesmo escopo de leitura de
-  // ReportSubmissionsController/ReportCyclesController), nasce só pela mão
-  // do Coordenador (PedagoguesController), nunca por auto-cadastro.
   await db.insert(users).values({
     name: 'Larissa Fontes',
     email: 'pedagogo@escola-piloto.dev',
@@ -265,10 +213,6 @@ async function seed() {
 
   console.log('Criando ciclos letivos...');
 
-  // Ciclo anterior (encerrado) + ciclo atual, calculado a partir de "agora"
-  // — garante que "hoje" sempre caia dentro do ciclo atual e que o selo
-  // "Atual" (frontend) tenha, de fato, um ciclo encerrado ao lado pra
-  // contrastar.
   const currentYearStart = daysFromNow(-180);
   const currentYearEnd = daysFromNow(120);
   const previousYearEnd = daysFromNow(-210);
@@ -295,12 +239,7 @@ async function seed() {
 
   console.log('Criando etapas do ano letivo e catálogo de ações...');
 
-  // As 3 etapas do documento oficial. São divisão do calendário letivo
-  // compartilhada por todas as turmas do ano (não por turma nem por aluno)
-  // — mesma regra de AcademicYearsService.create(), para as duas nunca
-  // divergirem. A 1ª Etapa cai inteira no passado (currentYearStart até
-  // ~100 dias depois, bem antes de "hoje") — de propósito, pra poder vir
-  // 100% preenchida abaixo, como uma etapa já concluída de verdade.
+  // A 1ª Etapa cai inteira no passado para vir 100% preenchida.
   const insertedTerms = await db
     .insert(academicTerms)
     .values(
@@ -313,10 +252,6 @@ async function seed() {
     .returning();
   const firstTerm = insertedTerms.find((term) => term.ordinal === 1)!;
 
-  // Instrumento de avaliação da rede — textos transcritos do documento
-  // oficial (ver assessment-actions.seed-data.ts). É este catálogo (não
-  // bnccCompetencies) que alimenta a tela/PDF de "Avaliação BNCC" por
-  // Campo de Experiência (NC/PC/C) — ver assessment_entries abaixo.
   const insertedActions = await db
     .insert(assessmentActions)
     .values(
@@ -331,9 +266,6 @@ async function seed() {
 
   console.log('Criando turmas...');
 
-  // Só 1 turma, de propósito (cenário de teste com os profissionais: 1
-  // Professor, 1 turma, já com histórico completo — não um catálogo de
-  // várias turmas em paralelo).
   const classroomNames = ['Jardim I'];
   const insertedClassrooms = await db
     .insert(classrooms)
@@ -349,9 +281,6 @@ async function seed() {
 
   console.log('Criando professor e atribuições...');
 
-  // Só 1 conta de Professor, de propósito, vinculada à única turma —
-  // suficiente pra testar o espaço de trabalho da Turma sem o ruído de
-  // várias contas de professor auxiliares.
   const [teacher] = await db
     .insert(users)
     .values({
@@ -378,13 +307,7 @@ async function seed() {
     consent: boolean;
   }
 
-  // 7 alunos na turma, nomes de pessoa reais e distintos (nunca "Aluno da
-  // Turma X"). Um aluno sem consentimento de imagem, de propósito — mostra
-  // o bloqueio de upload de mídia sem depender de configurar isso
-  // manualmente durante o teste. Sofia Andrade entra na mesma turma do
-  // irmão Bernardo (ver marcosAndrade abaixo) — com 1 turma só, o cenário
-  // de "responsável com mais de um filho" preserva o seletor de filho no
-  // login, só não mais em turmas diferentes.
+  // Um aluno sem consentimento de imagem, de propósito (mostra o bloqueio de upload).
   const studentDefs: StudentDef[] = [
     {
       name: 'Arthur Gonçalves',
@@ -472,9 +395,7 @@ async function seed() {
     })
     .returning();
 
-  // Um responsável por aluno, exceto Marcos Andrade (2 filhos, ambos na
-  // mesma turma) — ao entrar como Responsável na demonstração, já aparece
-  // o seletor de mais de um filho.
+  // Marcos Andrade tem 2 filhos: mostra o seletor de filho.
   const otherGuardianDefs = [
     {
       name: 'Luciana Gonçalves',
@@ -543,11 +464,6 @@ async function seed() {
 
   console.log('Criando catálogo de competências BNCC (amostra fictícia)...');
 
-  // Amostra representativa dos Campos de Experiência, não o codebook
-  // oficial completo — usada só pelo "Novo registro" (observação livre em
-  // texto), caminho secundário e distinto da tela de Avaliação BNCC por
-  // Campo de Experiência (essa usa assessmentActions/assessmentEntries,
-  // acima).
   const insertedCompetencies = await db
     .insert(bnccCompetencies)
     .values([
@@ -587,10 +503,6 @@ async function seed() {
 
   console.log('Criando registros pedagógicos de exemplo ("Novo registro")...');
 
-  // 1 registro por aluno — pequeno de propósito, só o suficiente pra ver a
-  // timeline/mapa de crescimento com algo real. O último aluno recebe um
-  // registro informativo (isento de BNCC), pra mostrar essa distinção
-  // também; o primeiro é marcado como marco de desenvolvimento.
   const recordInsertValues: (typeof pedagogicalRecords.$inferInsert)[] =
     studentDefs.map((definition, index) => {
       const isInformative = index === studentDefs.length - 1;
@@ -630,12 +542,7 @@ async function seed() {
 
   console.log('Criando avaliação BNCC por Campo de Experiência (1ª Etapa)...');
 
-  // A 1ª Etapa fica inteira no passado (ver acima) — faz sentido ela vir
-  // 100% preenchida, como uma etapa já concluída de verdade. 2ª e 3ª
-  // Etapas ficam propositalmente SEM linha nenhuma: ausência de linha é
-  // "etapa ainda não avaliada" (comentário no schema), não um bug.
-  // Situação cíclica e determinística (nunca aleatória), levemente
-  // inclinada pra C/PC — parece um grupo real, sem precisar de RNG.
+  // 2ª e 3ª Etapas sem linha (= ainda não avaliadas); situação cíclica, não aleatória.
   const SITUATION_CYCLE = ['C', 'C', 'PC', 'PC', 'NC'] as const;
   const assessmentEntryRows = insertedStudents.flatMap(
     (student, studentIndex) =>
@@ -656,13 +563,6 @@ async function seed() {
 
   console.log('Criando frequência de exemplo...');
 
-  // 3 dias úteis já com chamada salva, dentro da 1ª Etapa (que fica inteira
-  // no passado — ver comentário acima, na criação das etapas) — não "os
-  // últimos dias úteis antes de hoje": a ideia é a 1ª Etapa chegar pros
-  // profissionais já com Frequência, Conteúdo diário E Avaliação BNCC
-  // (abaixo) completos, as 3 juntas contando a mesma história de uma etapa
-  // encerrada. Margem de 10 dias antes do fim da etapa, só pra não cair bem
-  // em cima do limite com a 2ª Etapa.
   const [attendanceDayOldest, attendanceDayMiddle, attendanceDayRecent] =
     lastSchoolDaysBefore(
       new Date(firstTerm.endDate.getTime() - 10 * DAY_MS),
@@ -709,9 +609,6 @@ async function seed() {
 
   console.log('Criando conteúdo diário de exemplo...');
 
-  // Uma entrada por dia útil já registrado em Frequência acima (mesmos 3
-  // dias, dentro da 1ª Etapa) — Frequência e Conteúdo diário contando a
-  // mesma história de uma etapa já encerrada.
   const insertedContentEntries = await db
     .insert(classContents)
     .values([
@@ -752,8 +649,6 @@ async function seed() {
     .returning();
   const [, , contentEntryRecent] = insertedContentEntries;
 
-  // Destaque manual pra 1 aluno — nunca a turma inteira automaticamente
-  // (regra da especificação de Conteúdo diário).
   await db.insert(classContentHighlights).values([
     {
       classContentId: contentEntryRecent.id,
@@ -765,11 +660,6 @@ async function seed() {
     'Criando calendário letivo da escola (feriados, recesso, sábado letivo)...',
   );
 
-  // Mesma convenção do import de calendário (SchoolCalendarImportService):
-  // título = nome do evento quando há um, senão o rótulo da categoria — o
-  // dado da seed fica indistinguível de um evento importado pelo
-  // Coordenador. Feriados nacionais reais do ano (mesma lista do botão
-  // "Adicionar feriados nacionais"), editáveis como qualquer evento.
   const nationalHolidayDefs = listNationalHolidays(new Date().getFullYear())
     .filter((holiday) => !holiday.optional)
     .map((holiday) => ({
@@ -779,9 +669,6 @@ async function seed() {
       startDate: new Date(holiday.date),
       endDate: new Date(holiday.date),
     }));
-  // Marcadores de início/término de cada Etapa do ciclo atual — mesmo
-  // formato que AcademicYearsService#syncTermCalendarEvents gera de verdade
-  // (eventos de sistema, só leitura no Calendário).
   await db.insert(calendarEvents).values(
     insertedTerms.flatMap((term) =>
       (
@@ -985,21 +872,11 @@ async function seed() {
 
   console.log('Criando ciclos de relatório e entregas (nascem das Etapas)...');
 
-  // Ciclo de Relatório não é mais criado independente do Diretor — nasce
-  // automaticamente de cada Etapa (ReportCyclesService.syncFromTerms, seção
-  // 3 do pedido de Calendário). O seed nunca chama o serviço de verdade (só
-  // insere direto, como faz com toda outra tabela deste arquivo), mas usa
-  // o MESMO vínculo (academicTermId) e as MESMAS datas da Etapa, pra nunca
-  // divergir do que o sistema geraria sozinho. `createdById` é o
-  // Coordenador, não mais o Diretor: só Coordenador cria/edita Etapa
-  // (AcademicYearsController é @Roles('coordinator')), e é quem dispara a
-  // sincronização de verdade.
+  // O seed insere direto, mas com o mesmo vínculo e as mesmas datas que syncFromTerms geraria.
   const secondTerm = insertedTerms.find((term) => term.ordinal === 2)!;
   const thirdTerm = insertedTerms.find((term) => term.ordinal === 3)!;
   const activeAssignments = [{ classroomId: jardimI.id }];
 
-  // 1ª Etapa cai inteira no passado (ver comentário acima) — ciclo já
-  // encerrado e com entregas aprovadas, como uma etapa de verdade concluída.
   const [closedCycle] = await db
     .insert(reportCycles)
     .values({
@@ -1016,8 +893,6 @@ async function seed() {
     })
     .returning();
 
-  // 2ª Etapa é a que contém "hoje" (ver comentário acima) — ciclo aberto,
-  // em andamento: alguns blocos já entregues, um ainda pendente.
   const [inProgressCycle] = await db
     .insert(reportCycles)
     .values({
@@ -1034,8 +909,6 @@ async function seed() {
     })
     .returning();
 
-  // 3ª Etapa cai inteira no futuro — ciclo recém-criado, nenhuma entrega
-  // ainda.
   const [upcomingCycle] = await db
     .insert(reportCycles)
     .values({
@@ -1052,9 +925,6 @@ async function seed() {
     })
     .returning();
 
-  // 3 linhas por (ciclo, turma) — uma por bloco (Frequência/Avaliação/
-  // Conteúdo), mesmo fan-out que ReportCyclesService.create() já faz de
-  // verdade — o seed nunca deveria divergir do caminho real de criação.
   const submissionRows: (typeof reportSubmissions.$inferInsert)[] = [];
   for (const assignment of activeAssignments) {
     for (const type of REPORT_SUBMISSION_TYPES) {
@@ -1071,13 +941,6 @@ async function seed() {
       });
     }
   }
-  // 2ª Etapa em andamento: mistura proposital entre os 3 blocos —
-  // Frequência e Avaliação já entregues (em análise), Conteúdo ainda
-  // pendente (o prazo real, dueDate = fim da 2ª Etapa, ainda não venceu —
-  // "hoje" cai dentro dela de propósito). Com 1 turma só, o status misto
-  // migra de "turma A vs. turma B" pra "bloco A vs. bloco B" — mostra a
-  // mesma coisa (nem tudo chega junto) e ainda de quebra evidencia os 3
-  // blocos como entregas independentes.
   for (const type of REPORT_SUBMISSION_TYPES) {
     const isDelivered = type !== 'conteudo';
     submissionRows.push({
@@ -1091,7 +954,6 @@ async function seed() {
     });
   }
   activeAssignments.forEach((assignment) => {
-    // Ciclo recém-aberto: ninguém entregou ainda, e o prazo nem venceu.
     for (const type of REPORT_SUBMISSION_TYPES) {
       submissionRows.push({
         schoolId: school.id,
@@ -1161,10 +1023,6 @@ async function seed() {
       createdAt: daysFromNow(-170),
     },
     {
-      // Ciclo de Relatório não nasce mais de uma ação própria do Diretor —
-      // é efeito colateral de AcademicYear.updateTerms (só Coordenador),
-      // que é a ação de verdade auditada quando um Ciclo de Relatório passa
-      // a existir (ReportCyclesService.syncFromTerms).
       userId: coordinator.id,
       action: 'AcademicYear.updateTerms',
       affectedEntity: 'AcademicYear',

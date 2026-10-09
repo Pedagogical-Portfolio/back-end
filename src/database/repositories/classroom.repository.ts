@@ -24,7 +24,6 @@ export class ClassroomRepository extends TenantScopedRepository<
     status: classrooms.status,
   };
 
-  // A busca de turma é pelo nome; o filtro de status é genérico.
   findManyInSchoolFilteredByName(
     schoolId: string,
     params: PaginationParams,
@@ -36,9 +35,6 @@ export class ClassroomRepository extends TenantScopedRepository<
     });
   }
 
-  // Turmas ativas de um ciclo letivo — usado no fan-out de EntregaRelatorio
-  // (seção "Regras de negócio dos relatórios"): o CicloRelatorio aponta para
-  // um CicloLetivo, e é dentro dele que se busca quem tem turma vigente.
   findActiveByAcademicYear(
     schoolId: string,
     academicYearId: string,

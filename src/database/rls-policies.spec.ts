@@ -32,9 +32,6 @@ type Fixture = {
   support: Profile;
 };
 
-// Testa as políticas no próprio banco, como o backend as usa: SET LOCAL ROLE
-// app_rls + app.* (RlsContextInterceptor). Duas escolas na mesma rede; tudo
-// numa transação desfeita no fim, e cada perfil num savepoint desfeito.
 describe('Row Level Security policies (integration)', () => {
   let client: postgres.Sql;
 
@@ -192,7 +189,7 @@ describe('Row Level Security policies (integration)', () => {
       expect(visible.students).toEqual([fixture.studentA1]);
       expect(visible.records).toEqual([fixture.recordA1]);
       expect(visible.enrollments).toEqual([fixture.classroomA1]);
-      // Turmas são dado da escola (listas, calendário), não do aluno.
+      // Turmas são dado da escola, não do aluno.
       expect(visible.classrooms).toEqual(
         sorted(fixture.classroomA1, fixture.classroomA2),
       );

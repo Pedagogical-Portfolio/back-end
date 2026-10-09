@@ -18,10 +18,7 @@ export class InviteRepository extends TenantScopedRepository<
     super(db, invites);
   }
 
-  // Deliberately NOT tenant-scoped: whoever is accepting an invite isn't
-  // authenticated yet, so there is no schoolId to scope by. The token
-  // itself (high-entropy, hashed at rest) is what proves the right to
-  // claim this specific invite.
+  // Não é tenant-scoped: quem aceita o convite ainda não está autenticado; o token prova o direito.
   async findByTokenHash(tokenHash: string): Promise<Invite | undefined> {
     const [row] = await this.db
       .select()

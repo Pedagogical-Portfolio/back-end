@@ -16,10 +16,6 @@ export interface ErrorLogFilters {
   to?: Date;
 }
 
-// The log content itself (message/stackTrace/etc.) is immutable — the only
-// thing that ever changes is the incident ticket's open/closed status
-// (seção 2.1, "Pode reabrir/fechar tickets de incidente"), which is exactly
-// what ActivatableRepository.toggleStatus already models.
 @Injectable()
 export class ErrorLogRepository extends ActivatableRepository<
   typeof errorLogs,
@@ -36,7 +32,6 @@ export class ErrorLogRepository extends ActivatableRepository<
     createdAt: errorLogs.createdAt,
   };
 
-  // Escopo global (seção 2.1) — sem filtro de schoolId de propósito.
   findManyFiltered(
     filters: ErrorLogFilters,
     params: PaginationParams,

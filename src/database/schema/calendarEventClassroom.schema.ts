@@ -2,10 +2,7 @@ import { pgTable, uuid, unique } from 'drizzle-orm/pg-core';
 import { calendarEvents } from './calendarEvent.schema';
 import { classrooms } from './classroom.schema';
 
-// N:N EventoCalendario <-> Turma — só populado quando audienceScope =
-// 'classrooms' (um evento de escola toda não precisa de nenhuma linha
-// aqui). Pura junção (sem status/createdAt próprios), mesmo padrão de
-// PedagogicalRecordCompetencyRepository/ReadReceiptRepository.
+// Só populado quando audienceScope = 'classrooms'.
 export const calendarEventClassrooms = pgTable(
   'calendar_event_classrooms',
   {

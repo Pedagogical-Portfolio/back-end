@@ -6,10 +6,6 @@ import { currentRequestTransaction } from '../rls-context';
 export interface PaginationParams {
   page?: number;
   pageSize?: number;
-  // Chave lógica de ordenação (ex.: "name", "status") — cada repositório
-  // decide, via `sortableColumns`, a quais colunas reais essas chaves
-  // correspondem. Uma chave desconhecida é ignorada (nunca lança erro),
-  // mantendo o comportamento padrão.
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
 }
@@ -22,12 +18,7 @@ export interface PaginatedResult<TSelect> {
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
 
-// Minimal shape every table used with this repository must expose, so the
-// generic CRUD methods below can build `where` clauses without each
-// subclass re-implementing id-based lookups. createdAt backs the default
-// newest-first ordering in findMany — without it, which page a just-created
-// row lands on is undefined once a table accumulates more rows than fit on
-// one page.
+// createdAt sustenta a ordenação padrão (mais recente primeiro) do findMany.
 type TableWithId = PgTable & { id: PgColumn; createdAt: PgColumn };
 
 export abstract class DrizzleRepository<
@@ -36,8 +27,6 @@ export abstract class DrizzleRepository<
   TInsert,
 > {
   private readonly baseDb: DrizzleDatabase;
-  // Fixado por withTransaction() — tem prioridade sobre a transação da
-  // requisição (é uma transação explícita, aninhada nela quando existe).
   private pinnedDb?: DrizzleDatabase;
 
   protected constructor(
@@ -47,18 +36,11 @@ export abstract class DrizzleRepository<
     this.baseDb = baseDb;
   }
 
-  // Transação explícita > transação da requisição autenticada (onde valem
-  // as políticas de RLS — ver rls-context.ts) > pool. Fora de uma requisição
-  // autenticada (login, aceite de convite, seed, scripts) cai no pool, como
-  // dono das tabelas.
+  // Transação explícita > transação da requisição (com RLS) > pool como dono.
   protected get db(): DrizzleDatabase {
     return this.pinnedDb ?? currentRequestTransaction() ?? this.baseDb;
   }
 
-  // Chaves de ordenação aceitas por este repositório, mapeadas pra coluna
-  // real correspondente — cada subclasse concreta que expõe ordenação
-  // numa tela sobrescreve isto. Vazio por padrão: nenhuma chave resolve,
-  // então findMany() sempre cai no padrão (mais recente primeiro).
   protected readonly sortableColumns: Record<string, PgColumn> = {};
 
   private resolveOrderBy(params: PaginationParams): SQL | undefined {
@@ -68,16 +50,8 @@ export abstract class DrizzleRepository<
     return params.sortOrder === 'desc' ? desc(column) : asc(column);
   }
 
-  // Clona a instância trocando apenas `db` pela conexão de uma transação
-  // (TransactionManager.run()). Funciona para qualquer subclasse — não
-  // reconstrói via `new`, então não depende da assinatura do construtor
-  // concreto — porque o objeto original é um singleton do NestJS e não pode
-  // ser mutado sem afetar chamadas fora da transação.
+  // Clona em vez de mutar: a instância original é singleton do Nest.
   withTransaction(tx: DrizzleDatabase): this {
-    // Object.create/Object.assign only type as `any` — a controlled unsafe
-    // operation TS can't verify statically (same class of exception as the
-    // generic TTable cast in findById above).
-
     const clone = Object.create(Object.getPrototypeOf(this) as object) as this;
     return Object.assign(clone, this, { pinnedDb: tx });
   }
@@ -130,9 +104,6 @@ export abstract class DrizzleRepository<
     return row as TSelect;
   }
 
-  // Insere N linhas numa única query — usado pelo fan-out de
-  // EntregaRelatorio/notificação (uma criação de ciclo gera várias linhas
-  // de uma vez; N `create()` seria N round-trips ao banco).
   async createMany(values: TInsert[]): Promise<TSelect[]> {
     if (values.length === 0) {
       return [];

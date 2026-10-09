@@ -8,8 +8,6 @@ import { DATABASE_CONNECTION } from '../database.constants';
 export type BnccCompetency = typeof bnccCompetencies.$inferSelect;
 export type NewBnccCompetency = typeof bnccCompetencies.$inferInsert;
 
-// Catálogo global — não estende TenantScopedRepository (não há schoolId,
-// ver o comentário no schema).
 @Injectable()
 export class BnccCompetencyRepository extends DrizzleRepository<
   typeof bnccCompetencies,
@@ -31,10 +29,7 @@ export class BnccCompetencyRepository extends DrizzleRepository<
     return result.data;
   }
 
-  // Base do mapa de crescimento agregado por turma — precisa dos 5 Campos
-  // de Experiência mesmo que um deles não tenha nenhuma observação ainda
-  // na turma (um campo "esquecido" é justamente o que a visão de turma
-  // deveria destacar, não omitir).
+  // Devolve os 5 campos mesmo sem observação: o campo esquecido é o que a visão deve destacar.
   async findAllExperienceFields(): Promise<string[]> {
     const result = await this.findMany({ pageSize: 100 });
     return [

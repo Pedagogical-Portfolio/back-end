@@ -8,11 +8,7 @@ import { DrizzleDatabase } from '../database.types';
 
 type OfflineSyncableTable = TenantScopedTable & { offlineId: PgColumn };
 
-// offlineId único, gerado no cliente (seção 2.4): o backend verifica
-// existência prévia antes de criar, para um reenvio da fila offline não
-// duplicar o registro. Antes duplicada em PedagogicalRecordRepository e
-// DailyLogRepository, cada uma com sua própria cópia — um só lugar agora
-// para qualquer entidade sincronizável offline.
+// offlineId gerado no cliente: verifica a existência antes de criar, para o reenvio da fila não duplicar.
 export abstract class OfflineSyncableRepository<
   TTable extends OfflineSyncableTable,
   TSelect,
@@ -30,10 +26,7 @@ export abstract class OfflineSyncableRepository<
     return result.data[0];
   }
 
-  // `isNew` diz ao chamador se a linha é de fato nova — um retorno
-  // deduplicado significa que qualquer efeito colateral já amarrado a esse
-  // registro (ex.: vínculos de competência BNCC) também já existe e não
-  // deve ser repetido.
+  // isNew=false: os efeitos do registro (ex.: vínculos BNCC) já existem e não devem se repetir.
   async createOrGetByOfflineId(
     schoolId: string,
     offlineId: string | null | undefined,

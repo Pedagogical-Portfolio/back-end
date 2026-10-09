@@ -4,9 +4,6 @@ import { classContentHighlights } from '../schema';
 import type { DrizzleDatabase } from '../database.types';
 import { DATABASE_CONNECTION } from '../database.constants';
 
-// Pure join table — no createdAt/status of its own besides createdAt, and
-// no generic pagination/listing need, so this doesn't extend
-// DrizzleRepository — mesmo racional de PedagogicalRecordCompetencyRepository.
 @Injectable()
 export class ClassContentHighlightRepository {
   constructor(
@@ -18,9 +15,6 @@ export class ClassContentHighlightRepository {
     return Object.assign(clone, this, { db: tx });
   }
 
-  // Substitui o conjunto inteiro de destaques de um Conteúdo diário —
-  // mais simples que diffar item a item, e o volume por registro é
-  // pequeno (poucos alunos destacados por vez).
   async replaceForClassContent(
     classContentId: string,
     studentIds: string[],

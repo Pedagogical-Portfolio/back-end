@@ -20,9 +20,6 @@ export interface AuditLogFilters {
   to?: Date;
 }
 
-// No status column — audit entries are immutable/append-only, not editable
-// by Coordinator or Suporte (seção 2.8.1), so this stays a plain
-// DrizzleRepository, not Activatable.
 @Injectable()
 export class AuditLogRepository extends DrizzleRepository<
   typeof auditLogs,
@@ -38,8 +35,7 @@ export class AuditLogRepository extends DrizzleRepository<
     createdAt: auditLogs.createdAt,
   };
 
-  // Escopo global (seção 2.1) — nenhum filtro de schoolId aqui de
-  // propósito: o Suporte investiga incidentes em qualquer escola.
+  // Sem filtro de schoolId: o Suporte investiga qualquer escola.
   findManyFiltered(
     filters: AuditLogFilters,
     params: PaginationParams,
@@ -67,13 +63,7 @@ export class AuditLogRepository extends DrizzleRepository<
     });
   }
 
-  // Histórico de UM recurso específico (ex.: "ver histórico" de um registro
-  // pedagógico) — diferente de `findManyFiltered`, que é o escopo global do
-  // Suporte. O `entityId` aqui já vem de um recurso cuja posse foi
-  // verificada antes de chamar este método (ex.: `findOneForUser` de
-  // PedagogicalRecord), então não precisa de filtro de tenant adicional —
-  // a tabela nem tem coluna de schoolId (auditoria é entre escolas só pro
-  // Suporte, nunca para os papéis que usam este método).
+  // Sem filtro de tenant: o entityId vem de um recurso cuja posse já foi verificada.
   findManyForEntity(
     affectedEntity: string,
     entityId: string,

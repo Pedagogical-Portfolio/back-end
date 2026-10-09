@@ -2,8 +2,6 @@ import { pgTable, uuid, timestamp, unique } from 'drizzle-orm/pg-core';
 import { announcements } from './announcement.schema';
 import { users } from './user.schema';
 
-// ConfirmacaoLeitura (seção 2.6) — um Responsável confirma no máximo uma
-// vez por comunicado (unique pair).
 export const readReceipts = pgTable(
   'read_receipts',
   {

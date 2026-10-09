@@ -2,7 +2,6 @@ import { pgTable, uuid, text, unique } from 'drizzle-orm/pg-core';
 import { pedagogicalRecords } from './pedagogicalRecord.schema';
 import { bnccCompetencies } from './bnccCompetency.schema';
 
-// N:N RegistroPedagogico <-> CompetenciaBNCC (seção 3).
 export const pedagogicalRecordCompetencies = pgTable(
   'pedagogical_record_competencies',
   {
@@ -13,10 +12,7 @@ export const pedagogicalRecordCompetencies = pgTable(
     bnccCompetencyId: uuid('bncc_competency_id')
       .notNull()
       .references(() => bnccCompetencies.id),
-    // Como a competência foi observada NESTE registro:
-    // 'exploring' | 'developing' | 'consolidated'. Qualifica o vínculo para
-    // que o portfólio mostre progresso, e não apenas quantas vezes a
-    // competência apareceu. Nulo nos registros criados antes desta coluna.
+    // 'exploring' | 'developing' | 'consolidated'; nulo em registros anteriores à coluna.
     developmentLevel: text('development_level'),
   },
   (table) => [unique().on(table.pedagogicalRecordId, table.bnccCompetencyId)],

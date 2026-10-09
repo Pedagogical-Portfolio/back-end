@@ -9,8 +9,6 @@ export type PedagogicalRecordCompetency =
 export type NewPedagogicalRecordCompetency =
   typeof pedagogicalRecordCompetencies.$inferInsert;
 
-// Competência observada, já com os dados do catálogo — o cliente precisa do
-// código/descrição para exibir, e o nível para mostrar progresso.
 export interface ObservedCompetency {
   pedagogicalRecordId: string;
   competencyId: string;
@@ -20,26 +18,17 @@ export interface ObservedCompetency {
   developmentLevel: string | null;
 }
 
-// Pure join table — no createdAt/status of its own, so this doesn't extend
-// DrizzleRepository (which requires those columns for its generic CRUD);
-// it only ever needs the bespoke methods below.
 @Injectable()
 export class PedagogicalRecordCompetencyRepository {
   constructor(
     @Inject(DATABASE_CONNECTION) private readonly db: DrizzleDatabase,
   ) {}
 
-  // Mesmo mecanismo de DrizzleRepository.withTransaction() — não dá pra
-  // herdar dele (esta é uma tabela de junção pura, sem createdAt/status),
-  // mas o contrato com TransactionManager.run() precisa ser o mesmo.
   withTransaction(tx: DrizzleDatabase): this {
     const clone = Object.create(Object.getPrototypeOf(this) as object) as this;
     return Object.assign(clone, this, { db: tx });
   }
 
-  // Every record in the batch shares the same BNCC tags (seção 2.4 —
-  // "mesmo texto-base"), so this links the full N×M cross-product in one
-  // batch insert instead of N calls to create().
   async linkRecordsToCompetencies(
     recordIds: string[],
     observations: { competencyId: string; developmentLevel?: string | null }[],
@@ -75,8 +64,6 @@ export class PedagogicalRecordCompetencyRepository {
     return rows.map((row) => row.bnccCompetencyId);
   }
 
-  // Competências de vários registros de uma vez (join com o catálogo):
-  // evita um request por registro ao montar lista ou relatório.
   async findObservedForRecords(
     recordIds: string[],
   ): Promise<ObservedCompetency[]> {

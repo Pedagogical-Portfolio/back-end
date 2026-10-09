@@ -1,24 +1,10 @@
-// Instrumento de avaliação por Campo de Experiência (BNCC) — transcrito
-// LITERALMENTE do relatório oficial impresso usado pela secretaria de
-// referência. Nenhum texto aqui foi parafraseado, resumido ou corrigido:
-// eles são reproduzidos no documento gerado exatamente como estão.
-//
-// Isto é DADO DE REFERÊNCIA (seed), não conteúdo de tela: a tela de
-// preenchimento e o relatório leem o catálogo do banco, então outra
-// secretaria pode ter um instrumento diferente sem que uma linha de código
-// mude.
-//
-// `displayOrder` é global no instrumento (1..N) — reproduz a sequência do
-// papel, com os campos de experiência caindo em blocos consecutivos na
-// ordem oficial da BNCC (O eu / Corpo / Traços / Escuta / Espaços).
+// Transcrito LITERALMENTE do relatório oficial impresso: nunca parafrasear nem corrigir.
 
 export interface AssessmentActionSeed {
   experienceField: string;
   text: string;
 }
 
-// Nomes dos campos idênticos aos já usados em `bnccCompetencies`, para os
-// dois catálogos falarem o mesmo vocabulário.
 const FIELD_EU_OUTRO_NOS = 'O eu, o outro e o nós';
 const FIELD_CORPO = 'Corpo, gestos e movimentos';
 const FIELD_TRACOS = 'Traços, sons, cores e formas';
@@ -26,7 +12,6 @@ const FIELD_ESCUTA = 'Escuta, fala, pensamento e imaginação';
 const FIELD_ESPACOS = 'Espaços, tempos, quantidades, relações e transformações';
 
 export const ASSESSMENT_ACTIONS_SEED: AssessmentActionSeed[] = [
-  // --- CAMPO DE EXPERIÊNCIA: "O EU, O OUTRO E O NÓS" ---
   {
     experienceField: FIELD_EU_OUTRO_NOS,
     text: 'DEMONSTRA EMPATIA PELOS OUTROS, PERCEBENDO QUE AS PESSOAS TÊM DIFERENTES SENTIMENTOS, NECESSIDADES E MANEIRAS DE PENSAR E AGIR.',
@@ -48,7 +33,6 @@ export const ASSESSMENT_ACTIONS_SEED: AssessmentActionSeed[] = [
     text: 'USA ESTRATÉGIAS PAUTADAS NO RESPEITO MÚTUO PARA LIDAR COM CONFLITOS NAS INTERAÇÕES COM CRIANÇAS E ADULTOS.',
   },
 
-  // --- CAMPO DE EXPERIÊNCIA: "CORPO, GESTOS E MOVIMENTOS" ---
   {
     experienceField: FIELD_CORPO,
     text: 'CRIA COM O CORPO FORMAS DIVERSIFICADAS DE EXPRESSÃO DE SENTIMENTOS, SENSAÇÕES E EMOÇÕES, TANTO NAS SITUAÇÕES DO COTIDIANO QUANTO EM BRINCADEIRAS, DANÇA, TEATRO, MÚSICA.',
@@ -70,7 +54,6 @@ export const ASSESSMENT_ACTIONS_SEED: AssessmentActionSeed[] = [
     text: 'COORDENA SUAS HABILIDADES MANUAIS NO ATENDIMENTO ADEQUADO A SEUS INTERESSES E NECESSIDADES EM SITUAÇÕES DIVERSAS.',
   },
 
-  // --- CAMPO DE EXPERIÊNCIA: TRAÇOS, SONS, CORES E FORMAS ---
   {
     experienceField: FIELD_TRACOS,
     text: 'UTILIZA SONS PRODUZIDOS POR MATERIAIS, OBJETOS E INSTRUMENTOS MUSICAIS DURANTE BRINCADEIRAS DE FAZ DE CONTA, ENCENAÇÕES, CRIAÇÕES MUSICAIS, FESTAS.',
@@ -88,7 +71,6 @@ export const ASSESSMENT_ACTIONS_SEED: AssessmentActionSeed[] = [
     text: 'IDENTIFICA E NOMEIA FIGURAS PLANAS (CÍRCULO, QUADRADO, RETÂNGULO E TRIÂNGULO) EM DESENHOS APRESENTADOS EM DIFERENTES DISPOSIÇÕES.',
   },
 
-  // --- CAMPO DE EXPERIÊNCIA: ESCUTA, FALA, PENSAMENTO E IMAGINAÇÃO ---
   {
     experienceField: FIELD_ESCUTA,
     text: 'EXPRESSA IDEIAS, DESEJOS E SENTIMENTOS SOBRE SUAS VIVÊNCIAS, POR MEIO DA LINGUAGEM ORAL E ESCRITA (ESCRITA ESPONTÂNEA), DE FOTOS, DESENHOS E OUTRAS FORMAS DE EXPRESSÃO.',
@@ -142,8 +124,6 @@ export const ASSESSMENT_ACTIONS_SEED: AssessmentActionSeed[] = [
     text: 'ESCREVE E RECONHECE SEU PRÓPRIO NOME POR MEIO DE DIFERENTES SUPORTES DE ESCRITA.',
   },
 
-  // --- CAMPO DE EXPERIÊNCIA: "ESPAÇOS, TEMPOS, QUANTIDADES, RELAÇÕES E
-  //     TRANSFORMAÇÕES" — página que faltava, recebida e transcrita agora.
   {
     experienceField: FIELD_ESPACOS,
     text: 'ESTABELECE RELAÇÕES DE COMPARAÇÃO ENTRE OBJETOS, OBSERVANDO SUAS PROPRIEDADES.',
@@ -162,16 +142,12 @@ export const ASSESSMENT_ACTIONS_SEED: AssessmentActionSeed[] = [
   },
   {
     experienceField: FIELD_ESPACOS,
-    // Corrigido de propósito: o documento oficial traz "NASCIMETNO" (erro
-    // de digitação do próprio papel). Decisão explícita do usuário, tomada
-    // aqui — diferente do resto do catálogo, que reproduz o texto literal
-    // mesmo com peculiaridades de grafia.
+    // Corrigido de propósito: o documento traz "NASCIMETNO" (decisão do usuário).
     text: 'RELATA FATOS IMPORTANTES SOBRE SEU NASCIMENTO E DESENVOLVIMENTO, A HISTÓRIA DOS SEUS FAMILIARES E DA SUA COMUNIDADE.',
   },
   {
     experienceField: FIELD_ESPACOS,
-    // "AS" sem crase, exatamente como veio no texto transcrito — mesma
-    // disciplina de não alterar grafia sem confirmação explícita.
+    // "AS" sem crase, como no documento (não alterar grafia sem confirmação).
     text: 'RELACIONA NÚMEROS ATÉ 5 AS SUAS RESPECTIVAS QUANTIDADES E IDENTIFICA O ANTES E O DEPOIS EM UMA SEQUÊNCIA.',
   },
 ];

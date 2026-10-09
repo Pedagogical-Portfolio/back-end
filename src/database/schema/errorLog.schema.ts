@@ -9,8 +9,7 @@ export const errorLogs = pgTable('error_logs', {
   stackTrace: text('stack_trace'),
   origin: text('origin').notNull(),
   severity: text('severity').notNull().default('error'),
-  // Suporte pode reabrir/fechar o ticket de incidente (seção 2.1) — não é
-  // um soft-delete, é o estado do acompanhamento do incidente.
+  // Estado do ticket de incidente, não soft delete.
   status: text('status').notNull().default('open'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });

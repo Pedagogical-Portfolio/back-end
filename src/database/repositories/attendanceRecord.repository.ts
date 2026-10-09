@@ -22,7 +22,6 @@ export class AttendanceRecordRepository extends TenantScopedRepository<
     date: attendanceRecords.date,
   };
 
-  // "Chamada do dia" — um registro por aluno presente naquele dia.
   async findManyForClassroomOnDate(
     schoolId: string,
     classroomId: string,
@@ -40,11 +39,7 @@ export class AttendanceRecordRepository extends TenantScopedRepository<
     return result.data;
   }
 
-  // "Mês inteiro" — grade aluno × dia dentro de um intervalo. Sem o teto de
-  // página do findMany: um mês de uma turma passa fácil de 100 registros
-  // (20 alunos × 20 dias = 400), e cortar em 100 fazia a grade e os PDFs
-  // perderem chamadas sem aviso. O tamanho é limitado pelo próprio
-  // intervalo (um mês, uma turma), não por paginação.
+  // Sem o teto de página: um mês de uma turma passa fácil de 100 registros.
   async findManyForClassroomInRange(
     schoolId: string,
     classroomId: string,

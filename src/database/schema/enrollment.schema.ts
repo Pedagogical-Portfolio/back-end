@@ -11,7 +11,6 @@ export const enrollments = pgTable('enrollments', {
   classroomId: uuid('classroom_id')
     .notNull()
     .references(() => classrooms.id),
-  // Denormalized — see CLAUDE.md "Multi-tenancy — denormalização de schoolId".
   schoolId: uuid('school_id')
     .notNull()
     .references(() => schools.id),

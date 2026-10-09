@@ -48,11 +48,6 @@ describe('AcademicYearRepository (integration)', () => {
     await client.end();
   });
 
-  // Bug real corrigido: a escola podia ter mais de um Ciclo Letivo "Ativo"
-  // ao mesmo tempo (ex.: um ciclo de teste futuro esquecido Ativo), e o
-  // critério antigo (status='active', maior ano) pegava o errado —
-  // findCurrent() filtra por data, então só o ciclo cujo período cobre hoje
-  // é candidato, não importa quantos outros fiquem "Ativo" por engano.
   it('resolves the year whose date range covers today, ignoring other active years outside that range', async () => {
     const today = new Date();
     const pastStart = new Date(today);

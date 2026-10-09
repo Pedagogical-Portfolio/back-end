@@ -17,9 +17,7 @@ describe('Row Level Security (integration)', () => {
     await client.end();
   });
 
-  // Toda tabela de public precisa de RLS — inclusive as que forem criadas
-  // depois. Sem isso, a API REST pública do Supabase (chave anon) lê e grava
-  // a tabela inteira.
+  // Sem RLS, a API REST pública do Supabase lê e grava a tabela inteira.
   it('is enabled on every table of the public schema', async () => {
     const tables = await client<{ tablename: string; rowsecurity: boolean }[]>`
       select tablename, rowsecurity from pg_tables where schemaname = 'public'
@@ -33,16 +31,12 @@ describe('Row Level Security (integration)', () => {
     ).toEqual([]);
   });
 
-  // Simula um papel como o "anon" do Supabase, até COM permissão de SELECT:
-  // sem política nenhuma, o RLS devolve zero linhas. Tudo numa transação
-  // desfeita no fim — nem o papel de teste sobra no banco.
   it('returns no rows to a role without its own policy, even with SELECT granted', async () => {
     let schoolsAsOwner: number | null = null;
     let schoolsAsProbe: number | null = null;
 
     await client
       .begin(async (transaction) => {
-        // Garante que a tabela tem linha — "zero" só prova algo assim.
         const [network] = await transaction<{ id: string }[]>`
           insert into education_networks (name) values ('Rede RLS probe') returning id
         `;

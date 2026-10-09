@@ -24,9 +24,6 @@ describe('StudentRepository (integration, tenant scoping)', () => {
     const db = drizzle(client, { schema });
     repository = new StudentRepository(db);
 
-    // Escola exige uma rede (networkId NOT NULL) desde a adaptação para
-    // Secretaria — as duas escolas do teste de isolamento de tenant podem
-    // compartilhar a mesma rede, já que o filtro testado é o de schoolId.
     const [network] = await db
       .insert(educationNetworks)
       .values({ name: 'Rede de Teste (alunos)' })
@@ -139,9 +136,6 @@ describe('StudentRepository (integration, tenant scoping)', () => {
 
   describe('sortBy (DrizzleRepository.resolveOrderBy)', () => {
     beforeAll(async () => {
-      // Inseridos fora de ordem alfabética — se a ordenação por nome não
-      // estivesse de fato acontecendo no banco, a ordem "criação" (Zeta,
-      // Yara, Xico) coincidiria por acaso com um teste mal feito.
       await repository.createInSchool(schoolCId, {
         networkId,
         name: 'Zeta',
@@ -182,8 +176,6 @@ describe('StudentRepository (integration, tenant scoping)', () => {
     });
 
     it('falls back to the default order (createdAt desc) when sortBy is absent or unknown', async () => {
-      // Inserção foi Zeta, Yara, Xico nessa ordem — createdAt desc devolve
-      // o inverso: Xico, Yara, Zeta.
       const withoutSortBy = await repository.findManyInSchool(schoolCId, {});
       expect(withoutSortBy.data.map((student) => student.name)).toEqual([
         'Xico',

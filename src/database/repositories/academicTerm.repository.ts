@@ -18,8 +18,7 @@ export class AcademicTermRepository extends TenantScopedRepository<
     super(db, academicTerms);
   }
 
-  // Etapas de um ano letivo em ordem — define a ordem das colunas do
-  // relatório oficial, então `ordinal` (não createdAt) é o critério.
+  // Por `ordinal`: define a ordem das colunas do relatório oficial.
   findByAcademicYear(
     schoolId: string,
     academicYearId: string,

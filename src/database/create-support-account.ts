@@ -8,16 +8,7 @@ import * as schema from './schema';
 import { users } from './schema';
 import { PASSWORD_SALT_ROUNDS } from '../common/utils/invite-token.util';
 
-// Script administrativo, separado de propósito de seed.ts (que é
-// PROIBIDO em produção — ver a guarda lá). Este é o oposto: existe
-// especificamente pra criar, uma única vez, a primeira conta de Suporte
-// de um ambiente de produção novo, que nasce limpo (sem dado fictício
-// nenhum) — sem ele não haveria como logar e criar o resto pelas telas
-// (seção 9.2, "não existe endpoint público de auto-cadastro").
-// Rodado manualmente no terminal do host (`npm run db:bootstrap-support`)
-// — não faz parte de nenhum pipeline. Ver OPERATIONS.md pra quem roda,
-// como, e onde a senha deve ir depois (gerenciador de senhas da equipe,
-// nunca texto puro em chat/e-mail).
+// Bootstrap da primeira conta de Suporte em produção (o seed é proibido lá); ver OPERATIONS.md.
 
 function question(prompt: string): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -29,9 +20,7 @@ function question(prompt: string): Promise<string> {
   );
 }
 
-// readline não tem "modo senha" nativo — muta a escrita no stream de saída
-// enquanto o usuário digita, pra a senha nunca aparecer no terminal nem
-// ficar num scrollback/gravação de tela.
+// readline não tem modo senha: silencia a saída enquanto a pessoa digita.
 function questionHidden(prompt: string): Promise<string> {
   return new Promise((resolve) => {
     const rl = createInterface({

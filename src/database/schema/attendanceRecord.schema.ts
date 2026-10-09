@@ -11,12 +11,6 @@ import { students } from './student.schema';
 import { users } from './user.schema';
 import { schools } from './school.schema';
 
-// Frequência — um registro por (turma, aluno, data). Diferente do
-// RegistroPedagogico (por aluno, sem data fixa) e do RelatorioDiario /
-// daily_logs (operacional, sem vínculo de turma-no-dia): aqui a unidade é
-// literalmente "este aluno, nesta turma, neste dia" — por isso o unique
-// abaixo, que também é o que torna "salvar a chamada de hoje" um upsert
-// idempotente (reenviar a mesma chamada corrige, nunca duplica).
 export const attendanceRecords = pgTable(
   'attendance_records',
   {
@@ -31,14 +25,10 @@ export const attendanceRecords = pgTable(
       .notNull()
       .references(() => students.id),
     date: date('date', { mode: 'string' }).notNull(),
-    // 'present' | 'absent' | 'absent_justified' — nome distinto de
-    // `status` (soft delete genérico, ActivatableRepository) de propósito,
-    // pra não colidir semanticamente com presença.
+    // 'present' | 'absent' | 'absent_justified' — nome distinto de `status` (soft delete).
     presenceStatus: text('presence_status').notNull().default('present'),
     justification: text('justification'),
-    // Nulo até "Salvar chamada de hoje" — sinal de "esta chamada foi de
-    // fato confirmada", usado por alertas de chamada pendente. Não é o
-    // soft-delete da linha (esse é `status` abaixo).
+    // Nulo até "Salvar chamada"; não é o soft delete (esse é `status`).
     confirmedAt: timestamp('confirmed_at'),
     recordedById: uuid('recorded_by_id')
       .notNull()

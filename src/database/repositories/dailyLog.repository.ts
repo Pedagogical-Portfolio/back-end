@@ -18,9 +18,6 @@ export class DailyLogRepository extends OfflineSyncableRepository<
     super(db, dailyLogs);
   }
 
-  // Tela "Diário" do Professor: todos os lançamentos ativos de uma turma
-  // (via seus alunos matriculados) num dia, em ordem cronológica. Sem
-  // paginação de propósito — é a visão de "hoje", sempre um recorte curto.
   async findManyForStudentsInRange(
     schoolId: string,
     studentIds: string[],
@@ -45,10 +42,7 @@ export class DailyLogRepository extends OfflineSyncableRepository<
       .orderBy(desc(dailyLogs.occurredAt));
   }
 
-  // Visão do Responsável (seção "Diário" do Acompanhamento): mesmo recorte,
-  // um único aluno — em ordem cronológica (a leitura é "como foi o dia",
-  // do começo pro fim), diferente da lista do Professor (mais recente
-  // primeiro, para ver rápido o que falta registrar hoje).
+  // Ordem cronológica (como foi o dia), ao contrário da lista do Professor.
   async findManyForStudentInRange(
     schoolId: string,
     studentId: string,

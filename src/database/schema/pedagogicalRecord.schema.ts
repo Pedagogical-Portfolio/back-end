@@ -3,16 +3,13 @@ import { students } from './student.schema';
 import { users } from './user.schema';
 import { schools } from './school.schema';
 
-// RegistroPedagogico (seção 2.4/3). recordType substitui o campo implícito
-// "caráter avaliativo vs. informativo" da seção 2.4 — controla se a
-// vinculação BNCC é obrigatória (validado na camada de serviço, não aqui).
+// recordType decide se a vinculação BNCC é obrigatória (validado no service).
 export const pedagogicalRecords = pgTable('pedagogical_records', {
   id: uuid('id').defaultRandom().primaryKey(),
   description: text('description').notNull(),
   recordType: text('record_type').notNull(), // 'evaluative' | 'informative'
   mediaUrl: text('media_url'),
-  // ID gerado no cliente (UUID) para deduplicação na sincronização offline
-  // (seção 2.4) — único mesmo entre escolas, já que é gerado localmente.
+  // Gerado no cliente para deduplicar a sincronização offline.
   offlineId: text('offline_id').unique(),
   synced: boolean('synced').notNull().default(true),
   isDevelopmentMilestone: boolean('is_development_milestone')
@@ -28,8 +25,7 @@ export const pedagogicalRecords = pgTable('pedagogical_records', {
     .notNull()
     .references(() => schools.id),
   status: text('status').notNull().default('active'),
-  // Momento observado pelo professor — pode diferir de createdAt quando o
-  // registro é sincronizado depois de criado offline (Fase 4).
+  // Momento observado; difere de createdAt quando sincronizado depois (offline).
   recordedAt: timestamp('recorded_at').defaultNow().notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });

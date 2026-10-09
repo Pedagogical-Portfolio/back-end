@@ -8,11 +8,7 @@ import { DATABASE_CONNECTION } from '../database.constants';
 export type EducationNetwork = typeof educationNetworks.$inferSelect;
 export type NewEducationNetwork = typeof educationNetworks.$inferInsert;
 
-// Não estende TenantScopedRepository de propósito: a rede é o PAI da
-// escola, então não carrega (nem poderia carregar) schoolId. O acesso é
-// sempre derivado do schoolId do usuário autenticado via
-// `findBySchoolId` — nunca de um networkId vindo do cliente, que
-// permitiria ler a rede de outra secretaria.
+// A rede é pai da escola: acesso sempre via findBySchoolId, nunca networkId vindo do cliente.
 @Injectable()
 export class EducationNetworkRepository extends ActivatableRepository<
   typeof educationNetworks,
@@ -35,11 +31,7 @@ export class EducationNetworkRepository extends ActivatableRepository<
     return row?.network;
   }
 
-  // Usado só por SchoolsService.create — a fase-piloto tem uma única Rede
-  // de Ensino, então criar uma Escola anexa a ela automaticamente, sem
-  // seletor de rede na UI (criar uma segunda rede é fora de escopo, ver
-  // plano). Se um dia houver mais de uma rede, este método (e a suposição
-  // por trás dele) precisa ser revisitado.
+  // O piloto tem uma única rede; revisitar se houver mais de uma.
   async findAny(): Promise<EducationNetwork | undefined> {
     const [row] = await this.db.select().from(educationNetworks).limit(1);
     return row;

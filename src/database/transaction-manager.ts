@@ -3,12 +3,7 @@ import type { DrizzleDatabase } from './database.types';
 import { DATABASE_CONNECTION } from './database.constants';
 import { currentRequestTransaction } from './rls-context';
 
-// Ponto único de transação atômica multi-tabela (CLAUDE.md, "Padrões de
-// Backend"). Repositórios recebem o `tx` via `withTransaction()` — o
-// contrato deles com o resto da aplicação não muda, só passam a operar
-// sobre a conexão da transação em vez do pool. Dentro de uma requisição
-// autenticada, vira um savepoint da transação da requisição — continua sob
-// o mesmo papel restrito e o mesmo contexto de RLS.
+// Dentro de uma requisição autenticada vira savepoint da transação com RLS.
 @Injectable()
 export class TransactionManager {
   constructor(

@@ -22,9 +22,6 @@ export class ClassContentRepository extends TenantScopedRepository<
     date: classContents.date,
   };
 
-  // Base tanto da visão "Por Dia" quanto "Por Campo" (seção 4) — as duas
-  // reagrupam a MESMA lista no cliente/serviço, nunca duas queries
-  // diferentes, pra não arriscar as visões divergirem uma da outra.
   async findManyForClassroomInRange(
     schoolId: string,
     classroomId: string,

@@ -24,7 +24,6 @@ export class AnnouncementRepository extends TenantScopedRepository<
     status: announcements.status,
   };
 
-  // Busca de comunicado é pelo título; filtro de status genérico.
   findManyInSchoolFilteredByTitle(
     schoolId: string,
     params: PaginationParams,
@@ -36,9 +35,6 @@ export class AnnouncementRepository extends TenantScopedRepository<
     });
   }
 
-  // School-wide (classroomId nulo) + comunicados das turmas informadas —
-  // usado pelo Professor (próprias turmas) e, entre escolas, pelo
-  // Responsável (ver findVisibleToGuardian).
   findVisibleInSchool(
     schoolId: string,
     classroomIds: string[],
@@ -57,9 +53,7 @@ export class AnnouncementRepository extends TenantScopedRepository<
     });
   }
 
-  // O Responsável não tem schoolId fixo (seção 9.1) — pode ter filhos em
-  // escolas diferentes, então a visibilidade é calculada por pares
-  // (schoolId, classroomIds) em vez de um único tenant.
+  // Responsável não tem escola fixa: visibilidade por pares (schoolId, classroomIds).
   findVisibleToGuardian(
     schoolIds: string[],
     classroomIds: string[],

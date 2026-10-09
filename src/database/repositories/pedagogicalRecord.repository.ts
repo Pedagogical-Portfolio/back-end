@@ -43,9 +43,6 @@ export class PedagogicalRecordRepository extends OfflineSyncableRepository<
     });
   }
 
-  // Todos os registros ativos de um aluno num período, em ordem cronológica
-  // — base do portfólio imprimível. Sem paginação de propósito: o relatório
-  // é um documento fechado do período, não uma lista navegável.
   async findAllForStudentInPeriod(
     schoolId: string,
     studentId: string,
@@ -70,11 +67,7 @@ export class PedagogicalRecordRepository extends OfflineSyncableRepository<
       .orderBy(asc(pedagogicalRecords.recordedAt));
   }
 
-  // Timeline do Responsável (seção 2.1): registros ativos dos alunos
-  // vinculados. NÃO é tenant-scoped de propósito — o Responsável não tem
-  // escola fixa; a autorização vem dos studentIds, que o serviço obtém dos
-  // vínculos ativos do próprio guardião (nunca de id arbitrário do cliente).
-  // Ordenado por recordedAt (quando a observação aconteceu), não createdAt.
+  // Não é tenant-scoped: os studentIds vêm dos vínculos ativos do próprio responsável.
   async findManyByStudentIds(
     studentIds: string[],
     params: PaginationParams,
@@ -104,9 +97,6 @@ export class PedagogicalRecordRepository extends OfflineSyncableRepository<
     return { data: rows, meta: { page, pageSize, total: count } };
   }
 
-  // Compartilhado por todo método de métrica: mesmo recorte
-  // período/professor/aluno, seja para trazer as linhas (findManyForMetrics)
-  // ou para agregar no banco (countByMonth).
   private metricsConditions(
     schoolId: string,
     filters: {
@@ -139,10 +129,7 @@ export class PedagogicalRecordRepository extends OfflineSyncableRepository<
     return conditions;
   }
 
-  // Base de todo card de métrica do Coordenador: registros ativos filtrados
-  // por período/professor/aluno. Teto de segurança (não é o `pageSize:100`
-  // do resto do app) — é agregação interna, não uma lista que o cliente vê;
-  // sem teto, um total inesperadamente grande viraria uma query sem fim.
+  // Teto de segurança: agregação interna, não uma lista exibida.
   async findManyForMetrics(
     schoolId: string,
     filters: {
@@ -160,10 +147,7 @@ export class PedagogicalRecordRepository extends OfflineSyncableRepository<
       .limit(MAX_ROWS);
   }
 
-  // Contagem mensal — base de "evolução de registros ao longo do tempo"
-  // (Diretor, Bloco 3). GROUP BY no banco por date_trunc('month', ...),
-  // não em app code: meses sem nenhum registro simplesmente não aparecem
-  // (o serviço preenche os buracos, já que sabe o intervalo pedido).
+  // Meses sem registro não aparecem; o service preenche os buracos.
   async countByMonth(
     schoolId: string,
     filters: {
@@ -185,9 +169,6 @@ export class PedagogicalRecordRepository extends OfflineSyncableRepository<
     return rows;
   }
 
-  // MAX(recordedAt) por aluno — base da métrica "alunos sem registro nos
-  // últimos N dias". GROUP BY no banco: fazer isso em app code exigiria
-  // trazer todo o histórico de registros só para achar o mais recente.
   async findLatestRecordedAtByStudents(
     schoolId: string,
     studentIds: string[],

@@ -18,9 +18,7 @@ export class CalendarEventRepository extends TenantScopedRepository<
     super(db, calendarEvents);
   }
 
-  // Qualquer evento que toque o intervalo [from, to] — não só os que
-  // começam dentro dele, porque um evento de vários dias (ex.: férias)
-  // pode ter começado antes do mês visível e ainda estar em curso.
+  // Qualquer evento que toque o intervalo, inclusive os que começaram antes dele.
   async findManyInRange(
     schoolId: string,
     from: Date,
@@ -38,9 +36,7 @@ export class CalendarEventRepository extends TenantScopedRepository<
     return result.data;
   }
 
-  // Sem o teto de página de findManyInRange: usado só internamente pra
-  // deduplicar importação de feriados/recessos de um ano inteiro, onde
-  // perder um evento existente por paginação criaria duplicata.
+  // Sem teto de página: perder um evento na deduplicação criaria duplicata.
   async findActiveByCategoriesInRange(
     schoolId: string,
     categories: string[],

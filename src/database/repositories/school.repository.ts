@@ -24,8 +24,6 @@ export class SchoolRepository extends ActivatableRepository<
     status: schools.status,
   };
 
-  // Usado só pelo seletor de "criar Coordenador"/"criar Professor" — escolas
-  // inativas não deveriam ganhar conta nova.
   async findManyActive(): Promise<School[]> {
     return this.db
       .select()

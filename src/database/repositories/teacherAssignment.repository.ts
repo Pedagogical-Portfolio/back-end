@@ -55,10 +55,6 @@ export class TeacherAssignmentRepository extends TenantScopedRepository<
     return result.data[0];
   }
 
-  // Todas as atribuições ativas dentro de um conjunto de turmas — usado no
-  // fan-out de EntregaRelatorio para achar "todo Professor ativo vinculado
-  // a uma turma daquele ciclo letivo" sem um JOIN SQL (mesmo estilo de
-  // junção em código já usado em MyClassroomsService).
   async findActiveForClassrooms(
     schoolId: string,
     classroomIds: string[],

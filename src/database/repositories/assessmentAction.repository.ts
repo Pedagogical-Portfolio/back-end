@@ -8,9 +8,7 @@ import { DATABASE_CONNECTION } from '../database.constants';
 export type AssessmentAction = typeof assessmentActions.$inferSelect;
 export type NewAssessmentAction = typeof assessmentActions.$inferInsert;
 
-// Não estende TenantScopedRepository: o catálogo é escopado pela REDE, não
-// pela escola. O networkId nunca vem do cliente — é sempre resolvido a
-// partir do schoolId do token (ver AssessmentsService).
+// Catálogo escopado pela rede, não pela escola; o networkId sempre vem da escola do token.
 @Injectable()
 export class AssessmentActionRepository extends DrizzleRepository<
   typeof assessmentActions,
@@ -21,10 +19,7 @@ export class AssessmentActionRepository extends DrizzleRepository<
     super(db, assessmentActions);
   }
 
-  // Catálogo completo da rede, na ordem em que sai no documento: campo de
-  // experiência e, dentro dele, displayOrder. Sem paginação de propósito —
-  // é um catálogo fechado (~40 linhas) que alimenta a matriz inteira; abrir
-  // paginado obrigaria a tela de preenchimento a montar a matriz em partes.
+  // Sem paginação: catálogo fechado (~40 linhas) que alimenta a matriz inteira.
   findByNetwork(networkId: string): Promise<AssessmentAction[]> {
     return (
       this.db
@@ -36,9 +31,6 @@ export class AssessmentActionRepository extends DrizzleRepository<
             eq(assessmentActions.status, 'active'),
           ),
         )
-        // Só displayOrder: ele já é global no instrumento, então essa ordem
-        // reproduz exatamente a sequência do documento impresso, com os
-        // campos de experiência caindo em blocos consecutivos.
         .orderBy(asc(assessmentActions.displayOrder))
     );
   }

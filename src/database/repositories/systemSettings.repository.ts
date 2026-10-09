@@ -17,10 +17,7 @@ export class SystemSettingsRepository extends DrizzleRepository<
     super(db, systemSettings);
   }
 
-  // Linha única (singleton) — cria com os defaults do schema na primeira
-  // leitura se o banco ainda não tiver nenhuma (banco novo, ou linha nunca
-  // inserida por engano). Autossuficiente: nenhuma migração/seed precisa
-  // se lembrar de inserir essa linha manualmente.
+  // Linha única, criada com os defaults na primeira leitura.
   async getOrCreate(): Promise<SystemSettings> {
     const [existing] = await this.db.select().from(systemSettings).limit(1);
     if (existing) return existing;

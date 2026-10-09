@@ -23,8 +23,6 @@ describe('SchoolRepository (integration)', () => {
     const db = drizzle(client, { schema });
     repository = new SchoolRepository(db);
 
-    // Escola exige uma rede (networkId NOT NULL) desde a adaptação para
-    // Secretaria — uma rede descartável só para este teste.
     const [network] = await db
       .insert(educationNetworks)
       .values({ name: 'Rede de Teste' })

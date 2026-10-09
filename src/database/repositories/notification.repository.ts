@@ -9,9 +9,6 @@ import type { PaginatedResult, PaginationParams } from './drizzle.repository';
 export type Notification = typeof notifications.$inferSelect;
 export type NewNotification = typeof notifications.$inferInsert;
 
-// Não estende TenantScopedRepository: notificação não tem coluna `status`
-// (usa readAt, não é uma entidade ativável) — forçar um status só para
-// caber no contrato genérico seria um campo sem uso real.
 @Injectable()
 export class NotificationRepository extends DrizzleRepository<
   typeof notifications,
@@ -63,9 +60,6 @@ export class NotificationRepository extends DrizzleRepository<
     return count;
   }
 
-  // Confirma que a notificação pertence ao usuário antes de marcar como
-  // lida — sem isso, adivinhar um id de outra pessoa bastaria para
-  // silenciá-la.
   async markReadForUser(
     schoolId: string,
     id: string,

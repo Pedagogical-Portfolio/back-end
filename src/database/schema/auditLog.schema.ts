@@ -8,17 +8,9 @@ export const auditLogs = pgTable('audit_logs', {
     .references(() => users.id),
   action: text('action').notNull(),
   affectedEntity: text('affected_entity').notNull(),
-  // Nullable: algumas ações auditáveis (ex.: "salvar chamada do dia",
-  // upsert em lote sem uma entidade única de resposta; "desmarcar dia sem
-  // aula", identificado por turma+data na query, não por :id na rota) não
-  // têm um ID único pra registrar. Nesses casos o AuditInterceptor grava
-  // null aqui, nunca um valor inventado — coluna uuid rejeitaria qualquer
-  // sentinela textual tipo 'unknown' (era o bug: a gravação inteira falhava
-  // silenciosamente, ver AuditInterceptor.record).
+  // Nullable: ações em lote não têm entidade única; o AuditInterceptor grava null, nunca um texto.
   entityId: uuid('entity_id'),
-  // Structural summary only (e.g. "campo descricao alterado") — never the
-  // full old/new value, so this log never becomes an uncontrolled second
-  // copy of sensitive child data (seção 2.8.1).
+  // Resumo estrutural ("campo descricao alterado"), nunca o valor: não vira cópia de dado sensível de criança.
   changeSummary: text('change_summary'),
   requestId: text('request_id').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),

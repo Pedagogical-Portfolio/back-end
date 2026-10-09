@@ -3,9 +3,6 @@ import { users } from './user.schema';
 import { classrooms } from './classroom.schema';
 import { schools } from './school.schema';
 
-// Comunicado (seção 2.5/2.6/3). classroomId nulo = comunicado da escola
-// toda; preenchido = só da turma (Professor só pode emitir com classroomId
-// preenchido — validado na camada de serviço).
 export const announcements = pgTable('announcements', {
   id: uuid('id').defaultRandom().primaryKey(),
   title: text('title').notNull(),

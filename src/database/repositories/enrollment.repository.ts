@@ -39,9 +39,6 @@ export class EnrollmentRepository extends TenantScopedRepository<
     return result.data;
   }
 
-  // Nome próprio (não sobrescreve `findManyInSchoolFiltered` genérico da
-  // superclasse) porque `classroomId` é específico de Matrícula — mesmo
-  // padrão já usado em `ClassroomRepository` pra busca por nome.
   findManyInSchoolFilteredByClassroom(
     schoolId: string,
     params: PaginationParams,
@@ -57,9 +54,6 @@ export class EnrollmentRepository extends TenantScopedRepository<
     return this.findMany({ ...params, where: and(...conditions) });
   }
 
-  // Histórico completo (ativas e encerradas) de um aluno — usado na tela
-  // de detalhe do Coordenador, diferente de findActiveByClassroom (que só
-  // quer quem está na turma agora).
   findManyByStudentInSchool(
     schoolId: string,
     studentId: string,
@@ -74,11 +68,7 @@ export class EnrollmentRepository extends TenantScopedRepository<
     });
   }
 
-  // Turma atual de vários alunos de uma vez — usado pela métrica "registros
-  // por turma", que atribui um registro histórico à matrícula ATIVA do
-  // aluno (não a que valia no momento do registro: reconstruir o estado
-  // ponto-no-tempo exigiria muito mais rigor do que o piloto precisa, já
-  // que aluno raramente troca de turma no meio do ano).
+  // Usa a matrícula ATIVA, não a da época do registro (simplificação aceita no piloto).
   async findActiveForStudentsInSchool(
     schoolId: string,
     studentIds: string[],
@@ -97,11 +87,7 @@ export class EnrollmentRepository extends TenantScopedRepository<
     return result.data;
   }
 
-  // Matrícula ativa numa data ESPECÍFICA (não "hoje") — usado pela Chamada
-  // (Frequência): a data pode ser qualquer dia letivo passado, e um aluno
-  // matriculado a partir do meio do período não deveria aparecer nas
-  // chamadas anteriores à própria matrícula. Diferente de
-  // findActiveByClassroom (que só olha o status atual, sempre "agora").
+  // Matrícula ativa numa data específica: aluno que entrou depois não aparece em chamadas anteriores.
   async findActiveByClassroomOnDate(
     schoolId: string,
     classroomId: string,
@@ -122,9 +108,6 @@ export class EnrollmentRepository extends TenantScopedRepository<
     return result.data;
   }
 
-  // Toda matrícula ativa que toca [from, to] — a Frequência do mês avalia
-  // "quem estava matriculado em cada dia" em memória com uma consulta só,
-  // em vez de uma findActiveByClassroomOnDate por dia do mês.
   async findActiveByClassroomInRange(
     schoolId: string,
     classroomId: string,
@@ -148,10 +131,7 @@ export class EnrollmentRepository extends TenantScopedRepository<
       );
   }
 
-  // Deliberately NOT tenant-scoped: used to resolve a Guardian's own
-  // student's classroom/school without assuming a single tenant (seção
-  // 9.1) — the studentId itself already came from that guardian's own
-  // GuardianLink, so this can't leak another family's data.
+  // Não é tenant-scoped: o studentId já veio do vínculo do próprio responsável.
   async findActiveForStudent(studentId: string): Promise<Enrollment[]> {
     const result = await this.findMany({
       where: and(

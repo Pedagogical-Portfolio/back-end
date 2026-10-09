@@ -39,9 +39,7 @@ export class GuardianLinkRepository extends TenantScopedRepository<
     return result.data[0];
   }
 
-  // Deliberately NOT tenant-scoped: a Guardian has no fixed schoolId
-  // (seção 9.1) — they may have children in different schools, so "all of
-  // this guardian's links" is inherently a cross-tenant query for them.
+  // Não é tenant-scoped: o responsável pode ter filhos em escolas diferentes.
   async findActiveForGuardian(guardianId: string): Promise<GuardianLink[]> {
     const result = await this.findMany({
       where: and(
@@ -68,8 +66,6 @@ export class GuardianLinkRepository extends TenantScopedRepository<
     return result.data;
   }
 
-  // Versão em lote — taxa de confirmação de comunicados por turma precisa
-  // dos responsáveis elegíveis de todos os alunos da turma de uma vez.
   async findActiveForStudentsInSchool(
     schoolId: string,
     studentIds: string[],

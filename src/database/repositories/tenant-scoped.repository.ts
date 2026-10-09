@@ -10,17 +10,12 @@ import { PaginatedResult, PaginationParams } from './drizzle.repository';
 export type TenantScopedTable = ActivatableTable & { schoolId: PgColumn };
 
 export interface TenantListFilters {
-  // Busca textual case-insensitive; a coluna alvo é decidida por cada
-  // repositório concreto (nome da turma, do aluno, etc.).
   search?: string;
   searchColumn?: PgColumn;
   status?: string;
 }
 
-// Enforces the golden rule of seção 9.1 at the type level: every method
-// here requires schoolId as an explicit argument (and findManyInSchool
-// accepts no `where` override), so a call site cannot forget — or bypass —
-// the tenant filter the way a manually-written query could.
+// Toda chamada exige schoolId explícito: não dá para esquecer o filtro de tenant.
 export abstract class TenantScopedRepository<
   TTable extends TenantScopedTable,
   TSelect,
@@ -40,8 +35,6 @@ export abstract class TenantScopedRepository<
     });
   }
 
-  // Igual a findManyInSchool, mas com filtros opcionais de busca e status —
-  // ainda impõe o schoolId primeiro, então a regra de ouro continua válida.
   async findManyInSchoolFiltered(
     schoolId: string,
     params: PaginationParams,
@@ -75,8 +68,6 @@ export abstract class TenantScopedRepository<
     return this.create({ ...values, schoolId } as TInsert);
   }
 
-  // Verifies the row belongs to schoolId before allowing the update — a
-  // Coordinator can't mutate another school's record just by guessing an id.
   async updateInSchool(
     schoolId: string,
     id: string,
