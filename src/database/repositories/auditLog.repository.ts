@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, gte, lte, SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, lte, SQL } from 'drizzle-orm';
 import {
   DrizzleRepository,
   type PaginatedResult,
@@ -34,6 +34,14 @@ export class AuditLogRepository extends DrizzleRepository<
     action: auditLogs.action,
     createdAt: auditLogs.createdAt,
   };
+
+  async deleteCreatedBefore(cutoff: Date): Promise<number> {
+    const deleted = await this.db
+      .delete(auditLogs)
+      .where(lt(auditLogs.createdAt, cutoff))
+      .returning({ id: auditLogs.id });
+    return deleted.length;
+  }
 
   // Sem filtro de schoolId: o Suporte investiga qualquer escola.
   findManyFiltered(

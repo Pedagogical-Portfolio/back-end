@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, gte, lte, SQL } from 'drizzle-orm';
+import { and, eq, gte, lt, lte, SQL } from 'drizzle-orm';
 import { ActivatableRepository } from './activatable.repository';
 import type { PaginatedResult, PaginationParams } from './drizzle.repository';
 import { errorLogs } from '../schema';
@@ -31,6 +31,14 @@ export class ErrorLogRepository extends ActivatableRepository<
     status: errorLogs.status,
     createdAt: errorLogs.createdAt,
   };
+
+  async deleteCreatedBefore(cutoff: Date): Promise<number> {
+    const deleted = await this.db
+      .delete(errorLogs)
+      .where(lt(errorLogs.createdAt, cutoff))
+      .returning({ id: errorLogs.id });
+    return deleted.length;
+  }
 
   findManyFiltered(
     filters: ErrorLogFilters,
