@@ -8,6 +8,7 @@ import { ClassroomRepository } from '../database/repositories/classroom.reposito
 import { PaginatedResult } from '../database/repositories/drizzle.repository';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { assertFound } from '../common/utils/assert-found.util';
+import { ReportCyclesService } from '../report-cycles/report-cycles.service';
 import { CreateTeacherAssignmentDto } from './dto/create-teacher-assignment.dto';
 
 @Injectable()
@@ -16,6 +17,7 @@ export class TeacherAssignmentsService {
     private readonly teacherAssignmentRepository: TeacherAssignmentRepository,
     private readonly userRepository: UserRepository,
     private readonly classroomRepository: ClassroomRepository,
+    private readonly reportCyclesService: ReportCyclesService,
   ) {}
 
   async create(
@@ -42,10 +44,23 @@ export class TeacherAssignmentsService {
       'Turma não encontrada',
     );
 
-    return this.teacherAssignmentRepository.createInSchool(schoolId, {
-      teacherId: teacher.id,
-      classroomId: classroom.id,
-    });
+    const created = await this.teacherAssignmentRepository.createInSchool(
+      schoolId,
+      { teacherId: teacher.id, classroomId: classroom.id },
+    );
+
+    // Sem isso, a entrega deste professor só apareceria no Ciclo de
+    // Relatório já aberto da Etapa quando alguém reabrisse "Editar etapas"
+    // e salvasse de novo — gatilho pouco óbvio (seção 3 do pedido de
+    // Calendário).
+    await this.reportCyclesService.backfillForClassroomAssignment(
+      schoolId,
+      classroom.academicYearId,
+      classroom.id,
+      teacher.id,
+    );
+
+    return created;
   }
 
   findAll(
@@ -74,9 +89,28 @@ export class TeacherAssignmentsService {
       'Vínculo professor-turma não encontrado',
     );
 
-    return assertFound(
+    const updated = assertFound(
       await this.teacherAssignmentRepository.toggleStatus(id, status),
       'Vínculo professor-turma não encontrado',
     );
+
+    // Reativar é, pro fan-out de EntregaRelatorio, o mesmo caso de uma
+    // atribuição nova — mesmo gatilho de create() acima.
+    if (status === 'active') {
+      const classroom = await this.classroomRepository.findByIdInSchool(
+        schoolId,
+        updated.classroomId,
+      );
+      if (classroom) {
+        await this.reportCyclesService.backfillForClassroomAssignment(
+          schoolId,
+          classroom.academicYearId,
+          classroom.id,
+          updated.teacherId,
+        );
+      }
+    }
+
+    return updated;
   }
 }

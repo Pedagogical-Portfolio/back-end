@@ -1,10 +1,10 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsDateString, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 
-// Não inclui academicYearId nem type: mudar o ano letivo depois de criado
-// não regeraria as EntregaRelatorio (já geradas para as turmas do ano
-// original), deixando o ciclo com professores/turmas que não batem mais
-// com o ano letivo exibido — mudança grande demais para um PATCH simples.
+// Não inclui academicYearId, type, startDate nem dueDate: o ciclo é gerado
+// a partir de uma Etapa (ReportCyclesService.syncFromTerms) — a data só
+// muda editando a Etapa de origem (AcademicYearDetailPage), nunca duas
+// cópias editáveis que poderiam divergir.
 export class UpdateReportCycleDto {
   @ApiPropertyOptional({ maxLength: 200 })
   @IsOptional()
@@ -17,14 +17,4 @@ export class UpdateReportCycleDto {
   @IsString()
   @MaxLength(2000)
   description?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsDateString()
-  startDate?: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsDateString()
-  dueDate?: string;
 }

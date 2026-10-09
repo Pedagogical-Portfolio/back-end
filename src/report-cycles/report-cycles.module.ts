@@ -8,5 +8,6 @@ import { ReportCyclesService } from './report-cycles.service';
   imports: [NotificationsModule, CalendarEventsModule],
   controllers: [ReportCyclesController],
   providers: [ReportCyclesService],
+  exports: [ReportCyclesService],
 })
 export class ReportCyclesModule {}

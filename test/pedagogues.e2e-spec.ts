@@ -250,19 +250,22 @@ describe('Pedagogues (e2e)', () => {
         .expect(403);
     });
 
-    it('cannot create a report cycle (stays exclusive to the principal)', async () => {
+    // Ciclo de relatório não é mais criado manualmente por ninguém — nasce
+    // sozinho da Etapa (ReportCyclesService.syncFromTerms). O que continua
+    // exclusivo do Diretor é editar/encerrar um ciclo já existente.
+    it('cannot edit or close a report cycle (stays exclusive to the principal)', async () => {
       const response = await request(app.getHttpServer())
-        .post('/report-cycles')
+        .patch('/report-cycles/any')
         .set('Authorization', `Bearer ${pedagogueToken}`)
-        .send({
-          academicYearId: 'any',
-          title: 'Ciclo indevido',
-          type: 'bimonthly',
-          startDate: '2026-01-01',
-          dueDate: '2026-02-01',
-        })
+        .send({ title: 'Ciclo indevido' })
         .expect(403);
       expect((response.body as ErrorBody).error.code).toBeDefined();
+
+      await request(app.getHttpServer())
+        .patch('/report-cycles/any/status')
+        .set('Authorization', `Bearer ${pedagogueToken}`)
+        .send({ status: 'closed' })
+        .expect(403);
     });
   });
 });

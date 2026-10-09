@@ -4,7 +4,6 @@ import {
   Get,
   Param,
   Patch,
-  Post,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -13,37 +12,24 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentSchoolId } from '../auth/decorators/current-school-id.decorator';
-import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Audit } from '../common/decorators/audit.decorator';
-import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { ReportCyclesService } from './report-cycles.service';
-import { CreateReportCycleDto } from './dto/create-report-cycle.dto';
 import { UpdateReportCycleDto } from './dto/update-report-cycle.dto';
 import { ListReportCyclesQueryDto } from './dto/list-report-cycles-query.dto';
 import { ToggleReportCycleStatusDto } from './dto/toggle-report-cycle-status.dto';
-import { PreviewReportCycleQueryDto } from './dto/preview-report-cycle-query.dto';
 
-// Só o Diretor cria/encerra ciclos (Bloco 2); Coordenador e Pedagogo só
-// acompanham (leitura) — diferença de nível institucional vs. turma que
-// separa os papéis.
+// Ciclo de relatório é gerado automaticamente a partir de cada Etapa (ver
+// ReportCyclesService.syncFromTerms(), chamado por AcademicYearsService) —
+// não existe mais criação manual nem prévia de fan-out aqui; quem cria/edita
+// Etapa é o Coordenador, em /academic-years/:id/terms ou pela importação de
+// calendário. Diretor continua acompanhando/encerrando/cancelando; Pedagogo
+// e Coordenador só leitura.
 @ApiTags('Report Cycles')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('report-cycles')
 export class ReportCyclesController {
   constructor(private readonly reportCyclesService: ReportCyclesService) {}
-
-  @ApiOperation({ summary: 'Cria um ciclo de relatórios (só Diretor)' })
-  @Roles('principal')
-  @Audit('ReportCycle.create', 'ReportCycle')
-  @Post()
-  create(
-    @CurrentSchoolId() schoolId: string,
-    @CurrentUser() user: AuthenticatedUser,
-    @Body() dto: CreateReportCycleDto,
-  ) {
-    return this.reportCyclesService.create(schoolId, user.userId, dto);
-  }
 
   @ApiOperation({ summary: 'Lista os ciclos de relatórios da escola' })
   @Roles('principal', 'coordinator', 'pedagogue')
@@ -53,22 +39,6 @@ export class ReportCyclesController {
     @Query() query: ListReportCyclesQueryDto,
   ) {
     return this.reportCyclesService.findAll(schoolId, query);
-  }
-
-  @ApiOperation({
-    summary:
-      'Prévia de quantas/quais entregas a criação vai gerar para um ano letivo (só Diretor)',
-  })
-  @Roles('principal')
-  @Get('preview')
-  preview(
-    @CurrentSchoolId() schoolId: string,
-    @Query() query: PreviewReportCycleQueryDto,
-  ) {
-    return this.reportCyclesService.previewFanOut(
-      schoolId,
-      query.academicYearId,
-    );
   }
 
   @ApiOperation({ summary: 'Busca um ciclo de relatórios pelo id' })
@@ -93,7 +63,7 @@ export class ReportCyclesController {
   }
 
   @ApiOperation({
-    summary: 'Edita título, descrição ou datas de um ciclo aberto (só Diretor)',
+    summary: 'Edita título ou descrição de um ciclo aberto (só Diretor)',
   })
   @Roles('principal')
   @Audit('ReportCycle.update', 'ReportCycle')

@@ -32,6 +32,14 @@ interface ReportCycleData {
   id: string;
   status: string;
   title: string;
+  academicYearId: string;
+}
+
+interface AcademicTermData {
+  id: string;
+  ordinal: number;
+  startDate: string;
+  endDate: string;
 }
 
 interface ReportSubmissionData {
@@ -40,6 +48,7 @@ interface ReportSubmissionData {
   teacherId: string;
   classroomId: string;
   reportCycleId: string;
+  type: string;
   fileName: string | null;
   returnReason: string | null;
 }
@@ -91,6 +100,8 @@ describe('Report cycles and submissions (e2e)', () => {
 
   let academicYearId: string;
   let classroomId: string;
+  let cycleId: string;
+  let submissionId: string;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -165,6 +176,39 @@ describe('Report cycles and submissions (e2e)', () => {
       .set('Authorization', `Bearer ${coordinatorToken}`)
       .send({ teacherId, classroomId })
       .expect(201);
+
+    // Ciclo de relatório nasce automaticamente junto com o ano letivo
+    // (ReportCyclesService.syncFromTerms, chamado por
+    // AcademicYearsService.create()) — mas isso acontece ANTES de a turma
+    // acima existir, então o fan-out original nasce vazio de propósito.
+    // Reabrir "Editar etapas" e salvar de novo (mesmas datas) é o gatilho
+    // real da tela de Ciclo Letivo para re-sincronizar e preencher as
+    // entregas que faltam, agora que turma + atribuição já existem.
+    const termsResponse = await request(app.getHttpServer())
+      .get(`/assessments/terms?academicYearId=${academicYearId}`)
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .expect(200);
+    const terms = (termsResponse.body as DataBody<AcademicTermData[]>).data;
+    await request(app.getHttpServer())
+      .patch(`/academic-years/${academicYearId}/terms`)
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({
+        terms: terms.map((term) => ({
+          id: term.id,
+          startDate: term.startDate.slice(0, 10),
+          endDate: term.endDate.slice(0, 10),
+        })),
+      })
+      .expect(200);
+
+    const cyclesResponse = await request(app.getHttpServer())
+      .get('/report-cycles?pageSize=100')
+      .set('Authorization', `Bearer ${principalToken}`)
+      .expect(200);
+    const cycles = (cyclesResponse.body as DataBody<ReportCycleData[]>).data;
+    cycleId = cycles.find(
+      (cycle) => cycle.academicYearId === academicYearId,
+    )!.id;
   }, 30000);
 
   afterAll(async () => {
@@ -194,60 +238,11 @@ describe('Report cycles and submissions (e2e)', () => {
     await app.close();
   });
 
-  let cycleId: string;
-  let submissionId: string;
-
-  it('denies cycle creation to non-principal roles', async () => {
-    const payload = {
-      academicYearId,
-      title: 'Relatório Bimestral 1',
-      type: 'bimonthly',
-      startDate: '2026-03-01',
-      dueDate: '2026-03-15',
-    };
-    await request(app.getHttpServer())
-      .post('/report-cycles')
-      .set('Authorization', `Bearer ${coordinatorToken}`)
-      .send(payload)
-      .expect(403);
-    await request(app.getHttpServer())
-      .post('/report-cycles')
-      .set('Authorization', `Bearer ${teacherToken}`)
-      .send(payload)
-      .expect(403);
-  });
-
-  it('rejects a due date at or before the start date', async () => {
-    const response = await request(app.getHttpServer())
-      .post('/report-cycles')
-      .set('Authorization', `Bearer ${principalToken}`)
-      .send({
-        academicYearId,
-        title: 'Ciclo inválido',
-        type: 'bimonthly',
-        startDate: '2026-03-15',
-        dueDate: '2026-03-01',
-      })
-      .expect(400);
-    expect((response.body as ErrorBody).error.code).toBeDefined();
-  });
-
-  it('creates a cycle and fans out exactly one pending submission per assigned teacher', async () => {
-    const createResponse = await request(app.getHttpServer())
-      .post('/report-cycles')
-      .set('Authorization', `Bearer ${principalToken}`)
-      .send({
-        academicYearId,
-        title: 'Relatório Bimestral 1',
-        type: 'bimonthly',
-        startDate: '2026-03-01',
-        dueDate: '2026-03-15',
-      })
-      .expect(201);
-    const cycle = (createResponse.body as DataBody<ReportCycleData>).data;
-    expect(cycle.status).toBe('open');
-    cycleId = cycle.id;
-
+  // Ciclo de relatório não é mais criado manualmente — nasce sozinho junto
+  // com a Etapa (ReportCyclesService.syncFromTerms, seção 3 do pedido de
+  // Calendário). O beforeAll já disparou o resync depois de criar a turma e
+  // a atribuição; aqui só confirma que o fan-out de fato aconteceu.
+  it('already has 3 pending submissions (one per block) fanned out for the assigned teacher', async () => {
     const listResponse = await request(app.getHttpServer())
       .get(`/report-submissions?reportCycleId=${cycleId}`)
       .set('Authorization', `Bearer ${principalToken}`)
@@ -257,10 +252,30 @@ describe('Report cycles and submissions (e2e)', () => {
 
     // Só o professor com atribuição ativa na turma entra — não "todo
     // professor da escola" (o outsider ficaria de fora mesmo existindo).
-    expect(submissions).toHaveLength(1);
-    expect(submissions[0].teacherId).toBe(teacherId);
-    expect(submissions[0].status).toBe('pending');
-    submissionId = submissions[0].id;
+    // 3 blocos (Frequência/Avaliação/Conteúdo), item 1 do pedido de
+    // ajustes — nunca 1 arquivo genérico por turma.
+    expect(submissions).toHaveLength(3);
+    expect(new Set(submissions.map((item) => item.type))).toEqual(
+      new Set(['frequencia', 'avaliacao', 'conteudo']),
+    );
+    for (const submission of submissions) {
+      expect(submission.teacherId).toBe(teacherId);
+      expect(submission.status).toBe('pending');
+    }
+    submissionId = submissions.find((item) => item.type === 'frequencia')!.id;
+  });
+
+  it('denies editing the cycle to non-principal roles', async () => {
+    await request(app.getHttpServer())
+      .patch(`/report-cycles/${cycleId}`)
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ title: 'Tentativa indevida' })
+      .expect(403);
+    await request(app.getHttpServer())
+      .patch(`/report-cycles/${cycleId}`)
+      .set('Authorization', `Bearer ${teacherToken}`)
+      .send({ title: 'Tentativa indevida' })
+      .expect(403);
   });
 
   it('lets the coordinator see the same submissions, but not the teacher', async () => {
@@ -281,8 +296,8 @@ describe('Report cycles and submissions (e2e)', () => {
       .expect(200);
     const submissions = (response.body as DataBody<ReportSubmissionData[]>)
       .data;
-    expect(submissions).toHaveLength(1);
-    expect(submissions[0].id).toBe(submissionId);
+    expect(submissions).toHaveLength(3);
+    expect(submissions.map((item) => item.id)).toContain(submissionId);
 
     // O outsider não tem nenhuma entrega neste ciclo.
     const outsiderResponse = await request(app.getHttpServer())

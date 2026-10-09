@@ -1,0 +1,3 @@
+ALTER TABLE "report_cycles" ADD COLUMN "academic_term_id" uuid;--> statement-breakpoint
+ALTER TABLE "report_cycles" ADD CONSTRAINT "report_cycles_academic_term_id_academic_terms_id_fk" FOREIGN KEY ("academic_term_id") REFERENCES "public"."academic_terms"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "report_cycles" ADD CONSTRAINT "report_cycles_academic_term_id_unique" UNIQUE("academic_term_id");
