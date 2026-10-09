@@ -1,5 +1,6 @@
 import { NotFoundException } from '@nestjs/common';
-import { DEFAULT_NETWORK_NAME, SchoolsService } from './schools.service';
+import { SchoolsService } from './schools.service';
+import { DEFAULT_NETWORK_NAME } from '../database/seed-data/reference-data';
 import type {
   SchoolRepository,
   School,

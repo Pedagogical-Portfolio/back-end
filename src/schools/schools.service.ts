@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { TransactionManager } from '../database/transaction-manager';
+import { DEFAULT_NETWORK_NAME } from '../database/seed-data/reference-data';
 import {
   SchoolRepository,
   type School,
@@ -12,8 +13,6 @@ import {
 import { assertFound } from '../common/utils/assert-found.util';
 import { CreateSchoolDto } from './dto/create-school.dto';
 import { ListQueryDto } from '../common/dto/list-query.dto';
-
-export const DEFAULT_NETWORK_NAME = 'Rede de Ensino';
 
 @Injectable()
 export class SchoolsService {
