@@ -18,10 +18,6 @@ import { ToggleStatusDto } from '../common/dto/toggle-status.dto';
 import { CoordinatorsService } from './coordinators.service';
 import { CreateCoordinatorDto } from './dto/create-coordinator.dto';
 
-// Único jeito de criar conta de Coordenador (seção 9.2) — o convite entre
-// Coordenadores dentro de Equipe foi removido de propósito, pra garantir
-// que toda conta nova passa pela política de senha forte + troca
-// obrigatória no primeiro login.
 @ApiTags('Coordinators')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -45,8 +41,6 @@ export class CoordinatorsController {
     return this.coordinatorsService.findAll(query);
   }
 
-  // "Excluir" Coordenador é o mesmo soft delete de toda entidade do sistema
-  // (CLAUDE.md) — nunca exclusão física.
   @ApiOperation({ summary: 'Ativa ou desativa uma conta de Coordenador' })
   @Audit('User.toggleCoordinatorStatus', 'User')
   @Patch(':id/status')

@@ -13,8 +13,7 @@ import { assertFound } from '../common/utils/assert-found.util';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { CreateCoordinatorDto } from './dto/create-coordinator.dto';
 
-// Nunca inclui passwordHash — projeção explícita, não confia em omissão
-// acidental de um spread.
+// Projeção explícita: nunca expõe passwordHash.
 export interface PublicCoordinator {
   id: string;
   name: string;
@@ -41,11 +40,6 @@ function toPublicCoordinator(user: User): PublicCoordinator {
   };
 }
 
-// Único jeito de nascer uma conta de Coordenador (seção 9.2) — o Suporte
-// escolhe a escola e o sistema atribui uma senha temporária gerada, nunca
-// quem cria decidindo a senha. A conta nasce marcada mustChangePassword:
-// true, então o primeiro login força a troca antes de liberar o resto do
-// sistema (AuthService.changePassword).
 @Injectable()
 export class CoordinatorsService {
   constructor(
@@ -54,9 +48,7 @@ export class CoordinatorsService {
   ) {}
 
   async create(dto: CreateCoordinatorDto): Promise<CreatedCoordinator> {
-    // Suporte tem escopo global — sem CurrentSchoolId() pra apoiar, então
-    // a escola informada precisa ser validada aqui, a única checagem de id
-    // vindo do cliente sem esse suporte automático.
+    // Suporte não tem escola no token: a escola informada é validada aqui.
     assertFound(
       await this.schoolRepository.findById(dto.schoolId),
       'Escola não encontrada',

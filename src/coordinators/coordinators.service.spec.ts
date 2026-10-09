@@ -77,7 +77,6 @@ describe('CoordinatorsService.create', () => {
         mustChangePassword: true,
       }),
     );
-    // O hash gravado nunca é o texto puro devolvido pra tela.
     const [createArgs] = createMock.mock.calls[0] as [Partial<User>];
     expect(createArgs.passwordHash).not.toBe(result.temporaryPassword);
     expect(result.temporaryPassword).toBe('Kai042');
