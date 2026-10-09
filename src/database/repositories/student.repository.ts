@@ -48,7 +48,12 @@ export class StudentRepository extends TenantScopedRepository<
       select registration_number
       from registration_numbers_in_use_in_network(
         ${networkId}::uuid,
-        ${registrationNumbers}::text[]
+        ARRAY[${sql.join(
+          registrationNumbers.map(
+            (registrationNumber) => sql`${registrationNumber}`,
+          ),
+          sql`, `,
+        )}]::text[]
       ) as registration_number
     `);
     return rows.map((row) => row.registration_number);
