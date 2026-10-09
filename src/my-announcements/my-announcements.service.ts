@@ -19,9 +19,6 @@ interface GuardianVisibilityContext {
   classroomIds: string[];
 }
 
-// Implementa a timeline do Responsável (proposta, seção 5): comunicados da
-// escola toda + das turmas dos alunos vinculados a ele, através de
-// qualquer escola (seção 9.1 — Responsável não tem schoolId fixo).
 @Injectable()
 export class MyAnnouncementsService {
   constructor(
@@ -63,10 +60,6 @@ export class MyAnnouncementsService {
     return this.readReceiptRepository.confirmOnce(announcement.id, guardianId);
   }
 
-  // Badge do card "Comunicados" na Home — quantos comunicados visíveis
-  // exigem confirmação e ainda não foram confirmados por este Responsável.
-  // pageSize 100 (teto do backend): no piloto nenhum guardião se aproxima
-  // disso; mesmo teto já usado em lookups equivalentes de outras telas.
   async countPending(guardianId: string): Promise<number> {
     const { schoolIds, classroomIds } =
       await this.getVisibilityContext(guardianId);
