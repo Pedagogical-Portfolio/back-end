@@ -6,9 +6,6 @@ export class DailyLogBatchItemDto {
   @IsUUID()
   studentId: string;
 
-  // Gerado no cliente — cada aluno do lote tem seu próprio offlineId, mesmo
-  // compartilhando o mesmo evento-base (ex.: toda a turma dormiu no mesmo
-  // horário).
   @ApiPropertyOptional({
     description: 'UUID gerado no cliente para deduplicação na sincronização.',
   })

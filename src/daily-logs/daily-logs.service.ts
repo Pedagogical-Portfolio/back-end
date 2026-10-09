@@ -23,11 +23,7 @@ function dayRange(date: string): { from: Date; to: Date } {
   };
 }
 
-// RelatorioDiario (sono/alimentação/higiene/humor) — operacional, nunca
-// herda BNCC nem nível de desenvolvimento (isso é o RegistroPedagogico).
-// Escrita é sempre do Professor; Coordenador tem leitura irrestrita na
-// própria escola e pode ocultar/excluir qualquer lançamento (moderação,
-// mesmo padrão de Comunicados), mas NUNCA edita o conteúdo de outro autor.
+// Coordenador pode ocultar/excluir qualquer lançamento (moderação), mas nunca editar o de outro autor.
 @Injectable()
 export class DailyLogsService {
   constructor(
@@ -110,8 +106,6 @@ export class DailyLogsService {
     return created.map(({ record }) => record);
   }
 
-  // Tela "Diário" — Professor só das próprias turmas; Coordenador de
-  // qualquer turma da escola (leitura irrestrita, seção 2.1).
   async findManyForClassroom(
     schoolId: string,
     user: AuthenticatedUser,
@@ -150,7 +144,6 @@ export class DailyLogsService {
     );
   }
 
-  // Editar/excluir só o próprio lançamento (seção 2.1).
   private async findOwnOrThrow(
     schoolId: string,
     teacherId: string,
@@ -201,9 +194,6 @@ export class DailyLogsService {
     );
   }
 
-  // Ocultar/excluir: o próprio autor, OU o Coordenador moderando qualquer
-  // lançamento da escola (mesmo padrão já usado em Comunicados) — o
-  // Coordenador nunca chega em `update()`, só aqui.
   async toggleStatus(
     schoolId: string,
     user: AuthenticatedUser,

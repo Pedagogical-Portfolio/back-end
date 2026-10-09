@@ -22,10 +22,6 @@ import { CreateDailyLogBatchDto } from './dto/create-daily-log-batch.dto';
 import { UpdateDailyLogDto } from './dto/update-daily-log.dto';
 import { ListDailyLogsQueryDto } from './dto/list-daily-logs-query.dto';
 
-// Só o Professor cria/edita; Coordenador tem leitura irrestrita na própria
-// escola e pode ocultar/excluir qualquer lançamento, mas nunca edita
-// conteúdo de outro autor (seção 2.1). Diretor e Suporte sem acesso — dado
-// mais sensível/pessoal que o próprio registro pedagógico.
 @ApiTags('Daily Logs')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

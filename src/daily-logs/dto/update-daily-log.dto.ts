@@ -15,10 +15,6 @@ import {
   type DailyLogMood,
 } from './create-daily-log-batch.dto';
 
-// Só os campos de conteúdo — categoria nunca muda depois de criado (mesmo
-// princípio do recordType em RegistroPedagogico). Todos opcionais: o
-// cliente só envia os campos que fazem sentido para a categoria do
-// lançamento que está editando.
 export class UpdateDailyLogDto {
   @ApiPropertyOptional()
   @IsOptional()

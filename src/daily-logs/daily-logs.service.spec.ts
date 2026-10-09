@@ -103,9 +103,6 @@ describe('DailyLogsService.createBatch', () => {
     });
 
     expect(result).toHaveLength(2);
-    // Confere o conteúdo, não só a quantidade — o repositório devolve
-    // `{record, isNew}` (mesmo contrato de PedagogicalRecordRepository); o
-    // serviço precisa devolver o registro em si, não o envelope inteiro.
     expect(result[0]).toEqual(
       expect.objectContaining({ id: 'log-1', studentId: 'student-1' }),
     );
