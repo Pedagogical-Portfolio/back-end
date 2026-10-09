@@ -18,9 +18,6 @@ import {
   type CalendarEventCategory,
 } from './create-calendar-event.dto';
 
-// Nunca inclui sourceType/sourceId (não é editável por aqui) — um evento
-// gerado automaticamente (Ciclo de Relatório/Ciclo Letivo) é bloqueado na
-// camada de serviço antes mesmo de olhar esses campos.
 export class UpdateCalendarEventDto {
   @ApiPropertyOptional({ maxLength: 200 })
   @IsOptional()

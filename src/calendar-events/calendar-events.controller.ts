@@ -22,9 +22,6 @@ import { CreateCalendarEventDto } from './dto/create-calendar-event.dto';
 import { UpdateCalendarEventDto } from './dto/update-calendar-event.dto';
 import { ListCalendarEventsQueryDto } from './dto/list-calendar-events-query.dto';
 
-// Visão de Professor/Coordenador/Diretor (todos têm schoolId fixo no
-// token). A visão do Responsável fica em MyCalendarController — mesma
-// separação já usada em MyClassroomsModule vs. o módulo do Coordenador.
 @ApiTags('Calendar Events')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

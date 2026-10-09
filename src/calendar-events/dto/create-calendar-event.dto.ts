@@ -17,12 +17,6 @@ export const CALENDAR_EVENT_CATEGORIES = [
   'school_party',
   'meeting',
   'important_date',
-  // Calendário letivo da escola (seção 2.2 do pedido de Calendário) — só
-  // Coordenador cria/edita estas 7, sempre com audienceScope 'school' (ver
-  // CalendarEventsService.assertSchoolCalendarCategoryRules). "Início/
-  // Término do ano letivo" não entram aqui de propósito: já existem via
-  // sourceType 'academicYearStart'/'academicYearEnd' (AcademicYearsService)
-  // — repetir como categoria manual duplicaria o dado.
   'school_break',
   'national_holiday',
   'municipal_holiday',
@@ -65,9 +59,7 @@ export class CreateCalendarEventDto {
   @IsIn(CALENDAR_EVENT_AUDIENCE_SCOPES)
   audienceScope: CalendarEventAudienceScope;
 
-  // Obrigatório só quando audienceScope='classrooms' — validado na camada
-  // de serviço (não dá pra expressar "obrigatório condicional a outro
-  // campo" só com decorators sem acoplar a validação à leitura de request.body).
+  // Obrigatório só com audienceScope='classrooms' (validado no service).
   @ApiPropertyOptional({ type: [String] })
   @ValidateIf(
     (dto: CreateCalendarEventDto) => dto.audienceScope === 'classrooms',

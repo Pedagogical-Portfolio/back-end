@@ -22,18 +22,10 @@ import { isSchoolCalendarExceptionCategory } from './school-calendar-categories.
 
 export interface CalendarEventWithClassrooms extends CalendarEvent {
   classroomIds: string[];
-  // Resolvido pelo próprio backend: o Diretor não tem acesso a
-  // GET /classrooms (RBAC só permite Coordenador — ver ClassroomsController)
-  // e mesmo assim precisa ver o público-alvo do evento, então o nome vem
-  // pronto aqui em vez de depender de uma segunda chamada restrita a outro
-  // papel (mesmo princípio já usado em StudentReport.studentName).
+  // Nome resolvido aqui: o Diretor não acessa GET /classrooms.
   classroomNames: string[];
 }
 
-// Único caso onde a categoria não é livre para quem cria: Professor só cria
-// "Data importante" (atividade/aviso da própria turma) — Festa/Reunião e
-// prazo de relatório continuam exclusivos de Coordenador/Diretor (seção
-// "Permissões" do pedido).
 const TEACHER_ALLOWED_CATEGORY = 'important_date';
 const LOOKUP_SIZE = 100;
 
@@ -83,10 +75,6 @@ export class CalendarEventsService {
     });
   }
 
-  // Repetido em create() e update(): a checagem de posse em si (não as
-  // regras de categoria/audienceScope em volta, que divergem entre os dois
-  // — criação exige categoria e turmas sempre; edição só valida o que veio
-  // no DTO).
   private async assertTeacherOwnsClassrooms(
     schoolId: string,
     teacherId: string,
@@ -98,10 +86,7 @@ export class CalendarEventsService {
     }
   }
 
-  // Calendário letivo (feriado/recesso/etc., seção 2.2 do pedido de
-  // Calendário) é sempre escola inteira e só Coordenador mexe nele — nem
-  // Diretor, nem Professor, diferente das outras 4 categorias "sociais" que
-  // os três (e o Professor, só em "important_date") já podiam criar.
+  // Calendário letivo: sempre escola inteira, e só o Coordenador edita.
   private assertSchoolCalendarCategoryRules(
     user: AuthenticatedUser,
     category: string,
@@ -135,9 +120,6 @@ export class CalendarEventsService {
     );
   }
 
-  // Visão de Professor/Coordenador/Diretor — Responsável tem seu próprio
-  // serviço (MyCalendarService), porque não tem schoolId fixo no token
-  // (seção 9.1: escopo vem do VinculoResponsavel).
   async findManyForStaff(
     schoolId: string,
     user: AuthenticatedUser,
@@ -250,10 +232,6 @@ export class CalendarEventsService {
       classroomIds = dto.classroomIds;
     }
 
-    // Evento + junção de turmas precisam ser gravados atomicamente: uma
-    // falha entre as duas escritas deixaria um evento órfão, sem nenhuma
-    // turma vinculada (mesmo cuidado já aplicado a student-import/
-    // report-cycles).
     const created = await this.transactionManager.run(async (tx) => {
       const calendarEventRepository =
         this.calendarEventRepository.withTransaction(tx);
@@ -405,11 +383,8 @@ export class CalendarEventsService {
       );
 
       if (audienceScope === 'school') {
-        // Mudou (ou já era) escola toda — nenhuma turma associada faz sentido.
         await calendarEventClassroomRepository.replaceForEvent(id, []);
       } else if (dto.classroomIds) {
-        // Só reescreve a junção quando o público de fato mudou — manter as
-        // mesmas turmas não precisa de um DELETE+INSERT desnecessário.
         await calendarEventClassroomRepository.replaceForEvent(
           id,
           dto.classroomIds,
@@ -447,9 +422,7 @@ export class CalendarEventsService {
     );
   }
 
-  // Usado pelas integrações (Ciclo de Relatório / Ciclo Letivo) — não passa
-  // pelo DTO nem pelas regras de permissão de usuário porque quem chama é o
-  // próprio serviço de origem, não uma requisição HTTP direta de alguém.
+  // Chamado pelas integrações (ciclo letivo, relatório): sem DTO nem regra de permissão de usuário.
   async upsertSystemEvent(
     schoolId: string,
     params: {
