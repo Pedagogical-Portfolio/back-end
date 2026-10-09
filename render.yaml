@@ -38,3 +38,6 @@ services:
         value: portfolio-pedagogico
       - key: MAINTENANCE_MODE
         value: "false"
+      # Proxies do Render na frente da API; conferir depois de cada mudança de infraestrutura (OPERATIONS.md).
+      - key: TRUST_PROXY_HOPS
+        value: "3"
