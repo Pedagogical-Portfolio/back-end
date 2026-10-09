@@ -43,6 +43,11 @@ import { AttendanceModule } from './attendance/attendance.module';
 import { ClassContentModule } from './class-content/class-content.module';
 import { StaffModule } from './staff/staff.module';
 import { MaintenanceGuard } from './common/guards/maintenance.guard';
+import {
+  ACCOUNT_THROTTLER,
+  accountTracker,
+  skipUnlessAccountThrottled,
+} from './common/throttling/account-throttler';
 
 @Module({
   imports: [
@@ -51,9 +56,18 @@ import { MaintenanceGuard } from './common/guards/maintenance.guard';
       // .env.<NODE_ENV> vence .env: o dotenv nunca sobrescreve uma variável já carregada.
       envFilePath: [`.env.${process.env.NODE_ENV ?? 'development'}`, '.env'],
     }),
-    // Limite global generoso; a proteção contra força bruta é a do /auth/login.
+    // Limite global por IP generoso (a rede da escola sai por um IP só); a proteção contra força bruta é a por conta.
     ThrottlerModule.forRoot({
-      throttlers: [{ ttl: 60_000, limit: 100 }],
+      throttlers: [
+        { ttl: 60_000, limit: 300 },
+        {
+          name: ACCOUNT_THROTTLER,
+          ttl: 60_000,
+          limit: 5,
+          getTracker: accountTracker,
+          skipIf: skipUnlessAccountThrottled,
+        },
+      ],
     }),
     DatabaseModule,
     AuthModule,

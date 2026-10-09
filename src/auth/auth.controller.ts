@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { ThrottleByAccount } from '../common/throttling/account-throttler';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AuthService, type TokenPair } from './auth.service';
 import { LoginDto } from './dto/login.dto';
@@ -17,7 +18,8 @@ export class AuthController {
 
   // Passa pela flag de manutenção do banco, senão o Suporte não conseguiria desativá-la.
   @ApiOperation({ summary: 'Autentica com e-mail e senha' })
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @ThrottleByAccount()
   @SkipMaintenanceCheck()
   @Post('login')
   login(@Body() dto: LoginDto): Promise<TokenPair> {
@@ -41,7 +43,7 @@ export class AuthController {
 
   @ApiOperation({ summary: 'Troca a senha do usuário autenticado' })
   @ApiBearerAuth()
-  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @UseGuards(JwtAuthGuard)
   @Patch('change-password')
   changePassword(
