@@ -19,10 +19,6 @@ import { ToggleStatusDto } from '../common/dto/toggle-status.dto';
 import { TeachersService } from './teachers.service';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
 
-// Só o Coordenador cria/gerencia professores da própria escola (seção 2.1)
-// — criação é direta, com senha temporária + troca obrigatória, mesmo
-// fluxo usado pra Coordenador (o antigo convite por token deixou de
-// existir para Professor).
 @ApiTags('Teachers')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -40,10 +36,6 @@ export class TeachersController {
     return this.teachersService.create(schoolId, dto);
   }
 
-  // Leitura também liberada pro Pedagogo: a tela de relatórios por turma
-  // (ClassroomReportsPage) precisa do nome do professor responsável por
-  // cada turma pra agrupar — escrita continua exclusiva do Coordenador
-  // (@Roles de método sobrepõe o da classe).
   @ApiOperation({ summary: 'Lista os professores da escola' })
   @Roles('coordinator', 'pedagogue')
   @Get()

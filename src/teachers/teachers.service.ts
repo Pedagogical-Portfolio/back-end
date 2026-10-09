@@ -8,7 +8,7 @@ import { createStaffAccount } from '../common/utils/create-staff-account.util';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
 
-// Projeção pública do usuário — nunca expõe passwordHash.
+// Projeção explícita: nunca expõe passwordHash.
 export interface PublicTeacher {
   id: string;
   name: string;
@@ -35,9 +35,6 @@ function toPublicTeacher(user: User): PublicTeacher {
   };
 }
 
-// Professor nasce direto pelo Coordenador (mesmo fluxo do Coordenador
-// criado pelo Suporte: senha temporária gerada + troca obrigatória) — o
-// antigo convite por token (POST /invites) foi removido, ver InvitesModule.
 @Injectable()
 export class TeachersService {
   constructor(private readonly userRepository: UserRepository) {}
@@ -77,10 +74,7 @@ export class TeachersService {
     return { ...result, data: result.data.map(toPublicTeacher) };
   }
 
-  // Confere tenant manualmente (UserRepository não é TenantScopedRepository
-  // — Suporte, que também vive em `users`, tem schoolId nulo por desenho) —
-  // sem isso, um Coordenador poderia (des)ativar a conta de um professor de
-  // outra escola só sabendo o id, violando a regra de ouro da seção 9.1.
+  // Confere o tenant à mão: UserRepository não é TenantScopedRepository.
   async toggleStatus(
     schoolId: string,
     id: string,
