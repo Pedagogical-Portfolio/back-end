@@ -20,8 +20,7 @@ export class StudentsService {
 
   async create(schoolId: string, dto: CreateStudentDto): Promise<Student> {
     const imageConsentGiven = dto.imageConsentGiven ?? false;
-    // networkId é derivado da escola, nunca informado pelo cliente — é o
-    // que sustenta a unicidade da matrícula na rede.
+    // networkId derivado da escola, nunca do cliente: sustenta a matrícula única na rede.
     const network = assertFound(
       await this.educationNetworkRepository.findBySchoolId(schoolId),
       'Rede de ensino não encontrada',

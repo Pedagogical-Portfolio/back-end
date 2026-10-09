@@ -39,9 +39,7 @@ export interface StudentImportConfirmResult {
   classroomId: string | null;
 }
 
-// Turmas de educação infantil têm 15-30 alunos, mas uma secretaria pode
-// importar várias de uma vez. O teto protege contra um arquivo absurdo
-// derrubar o processo, com folga larga para uso real.
+// Teto contra arquivo absurdo, com folga larga para uso real.
 const MAX_ROWS = 1000;
 export const MAX_IMPORT_FILE_SIZE_BYTES = 2 * 1024 * 1024;
 
@@ -61,8 +59,6 @@ export class StudentImportService {
     private readonly transactionManager: TransactionManager,
   ) {}
 
-  // Modelo em branco no formato aceito — reduz erro de preenchimento muito
-  // mais que qualquer texto de ajuda.
   async buildTemplate(): Promise<Buffer> {
     const workbook = new Workbook();
     const sheet = workbook.addWorksheet('Alunos');
@@ -77,10 +73,7 @@ export class StudentImportService {
     return Buffer.from(buffer);
   }
 
-  // Lê e valida a planilha sem gravar nada — a pessoa revisa o resultado
-  // (quantos alunos foram identificados, quais linhas têm problema) antes
-  // de decidir se confirma. Diferente do fluxo antigo, uma linha ruim não
-  // derruba as demais: ela vira mais um item em rowErrors.
+  // Não grava nada; linha inválida vira rowError sem derrubar as demais.
   async previewImport(
     schoolId: string,
     file: { buffer: Buffer; mimeType: string },
@@ -120,11 +113,7 @@ export class StudentImportService {
     return { totalRows, validRows, rowErrors };
   }
 
-  // Só aqui algo é de fato gravado — turma (se nova) + alunos + matrículas,
-  // tudo numa transação só. `dto.students` é a lista que a pessoa já
-  // revisou na pré-visualização, não um novo upload; a duplicidade é
-  // reconferida aqui como rede de segurança contra o banco ter mudado
-  // desde a pré-visualização (ex.: outra importação concorrente).
+  // Duplicidade reconferida: o banco pode ter mudado desde a prévia.
   async confirmImport(
     schoolId: string,
     dto: ConfirmImportDto,
@@ -194,10 +183,7 @@ export class StudentImportService {
         dto.students.map((student) => ({
           name: student.name,
           registrationNumber: student.registrationNumber,
-          // A planilha tem só nome e matrícula (formato mínimo pedido).
-          // Data de nascimento é NOT NULL no schema desde a Fase 1 e não
-          // pode ser inventada — fica no epoch como marcador explícito de
-          // "não informado", a ser completado no cadastro do aluno.
+          // Data de nascimento é NOT NULL e não vem na planilha: o epoch marca "não informado".
           dateOfBirth: '1970-01-01',
           schoolId,
           networkId: network.id,
@@ -250,10 +236,10 @@ export class StudentImportService {
     let totalRows = 0;
 
     sheet.eachRow((row, rowNumber) => {
-      if (rowNumber === 1) return; // cabeçalho
+      if (rowNumber === 1) return;
       const name = sanitizeCell(cellText(row.getCell(1).value));
       const registrationNumber = sanitizeCell(cellText(row.getCell(2).value));
-      if (!name && !registrationNumber) return; // linha em branco no fim
+      if (!name && !registrationNumber) return;
 
       totalRows += 1;
 

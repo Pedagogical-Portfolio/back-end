@@ -16,8 +16,6 @@ const SCHOOL_ID = 'school-1';
 const XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-// Constrói um .xlsx de verdade em memória — testar contra um buffer real
-// exercita o parser de fato, em vez de um mock que sempre concorda.
 async function buildSpreadsheet(rows: (string | number)[][]): Promise<Buffer> {
   const workbook = new Workbook();
   const sheet = workbook.addWorksheet('Alunos');
@@ -141,9 +139,6 @@ describe('StudentImportService.previewImport', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  // Diferente do fluxo antigo: uma linha ruim não derruba as demais, vira
-  // mais um item em rowErrors — é isso que permite "35 no arquivo, 22
-  // identificados" aparecer na tela em vez de um erro genérico.
   it('keeps valid rows and reports invalid ones separately, counting both toward totalRows', async () => {
     const { service } = buildService();
     const buffer = await buildSpreadsheet([
@@ -217,8 +212,6 @@ describe('StudentImportService.previewImport', () => {
     ]);
   });
 
-  // Fórmula vinda da planilha não pode ser gravada como fórmula: ao reabrir
-  // o arquivo noutro Excel ela seria executada.
   it('neutralises a cell that would be read back as a formula', async () => {
     const { service } = buildService();
     const buffer = await buildSpreadsheet([
@@ -362,8 +355,6 @@ describe('StudentImportService.confirmImport', () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  // Rede de segurança contra corrida: se a matrícula foi tomada por outra
-  // importação entre a pré-visualização e a confirmação, nada é gravado.
   it('rejects confirmation when a registration number was taken since the preview, writing nothing', async () => {
     const { service, createMany, enrollCreateMany } = buildService({
       studentRepository: {

@@ -39,8 +39,7 @@ export class NewClassroomDto {
 }
 
 export class ConfirmImportDto {
-  // Lista já revisada na pré-visualização — o confirmar não reprocessa o
-  // arquivo, só grava o que a pessoa conferiu na tela.
+  // Já revisado na prévia: confirmar não reprocessa o arquivo.
   @ApiProperty({ type: [ImportStudentDto] })
   @ValidateNested({ each: true })
   @Type(() => ImportStudentDto)

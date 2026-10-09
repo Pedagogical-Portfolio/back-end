@@ -18,8 +18,7 @@ export class CreateStudentDto {
   @IsDateString()
   dateOfBirth: string;
 
-  // Consentimento de imagem do responsável legal (seção 9.9) — bloqueia
-  // upload de mídia enquanto false; padrão false, nunca presumido.
+  // Sem consentimento, o upload de mídia é bloqueado; padrão false, nunca presumido.
   @ApiPropertyOptional({
     default: false,
     description: 'Bloqueia upload de mídia para o aluno enquanto false.',
@@ -28,8 +27,7 @@ export class CreateStudentDto {
   @IsBoolean()
   imageConsentGiven?: boolean;
 
-  // Matrícula do aluno na rede. Opcional no cadastro manual (nem toda
-  // escola tem o número em mãos na hora), obrigatória na importação.
+  // Opcional no cadastro manual, obrigatória na importação.
   @ApiPropertyOptional({ maxLength: 40 })
   @IsOptional()
   @IsString()

@@ -36,9 +36,6 @@ import { ConfirmImportDto } from './dto/confirm-import.dto';
 import { CreateStudentDto } from './dto/create-student.dto';
 import { UpdateStudentDto } from './dto/update-student.dto';
 
-// Only Coordenador manages Alunos (seção 2.1) — Professor's read access to
-// students in their own classes is a different, join-based query and is
-// left for when Classroom/Enrollment endpoints exist.
 @ApiTags('Students')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -50,8 +47,7 @@ export class StudentsController {
     private readonly studentImportService: StudentImportService,
   ) {}
 
-  // Antes das rotas dinâmicas (':id'), senão 'import'/'import-template'
-  // seriam capturados como um id de aluno.
+  // Antes das rotas dinâmicas (':id'), senão 'import' seria capturado como id.
   @ApiOperation({ summary: 'Baixa o modelo de planilha de importação' })
   @Get('import-template')
   async downloadTemplate() {
