@@ -211,6 +211,13 @@
       "when": 1791514465049,
       "tag": "0029_rls_teacher_classroom_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1791557207998,
+      "tag": "0030_fix_rls_function_search_path",
+      "breakpoints": true
     }
   ]
 }
