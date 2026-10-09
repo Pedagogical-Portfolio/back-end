@@ -63,6 +63,28 @@ describe('Auth (e2e)', () => {
     expect(response.body).toEqual({ data: { status: 'ok' }, meta: {} });
   });
 
+  it('GET /health/db reaches the database', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/health/db')
+      .expect(200);
+    expect(response.body).toEqual({ data: { status: 'ok' }, meta: {} });
+  });
+
+  it('blocks the 6th login attempt for the same account, but not other accounts behind the same IP', async () => {
+    const server = app.getHttpServer();
+    const targetEmail = `bloqueio-${Date.now()}@teste.dev`;
+    const attempt = (email: string) =>
+      request(server)
+        .post('/auth/login')
+        .send({ email, password: 'SenhaErrada123' });
+
+    for (let index = 0; index < 5; index += 1) {
+      await attempt(targetEmail).expect(401);
+    }
+    await attempt(targetEmail).expect(429);
+    await attempt(`outra-${Date.now()}@teste.dev`).expect(401);
+  });
+
   it('GET /unknown-route returns the standard error contract', async () => {
     const response = await request(app.getHttpServer())
       .get('/unknown-route')
