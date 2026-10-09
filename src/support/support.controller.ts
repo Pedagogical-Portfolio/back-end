@@ -20,8 +20,6 @@ import { ListErrorLogsQueryDto } from './dto/list-error-logs-query.dto';
 import { ToggleErrorLogStatusDto } from './dto/toggle-error-log-status.dto';
 import { CreateSupportAccountDto } from './dto/create-support-account.dto';
 
-// Só o Suporte acessa estas rotas (seção 2.1) — escopo global, não
-// tenant-scoped: não usa @CurrentSchoolId() em lugar nenhum aqui.
 @ApiTags('Support')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -30,9 +28,6 @@ import { CreateSupportAccountDto } from './dto/create-support-account.dto';
 export class SupportController {
   constructor(private readonly supportService: SupportService) {}
 
-  // Suporte é o nível de gestão do sistema como um todo (acima de
-  // Coordenador/Diretor) — só um Suporte já existente cria outro; a
-  // primeira conta do sistema nasce só por seed (seção 2.8.3).
   @ApiOperation({
     summary: 'Cria uma conta de Suporte com senha temporária',
   })
@@ -60,8 +55,6 @@ export class SupportController {
     return this.supportService.findErrorLogs(query);
   }
 
-  // Reabrir/fechar o ticket de incidente (seção 2.1) — não é edição de
-  // dado de negócio, só o estado do acompanhamento do próprio log.
   @ApiOperation({
     summary: 'Reabre ou fecha o ticket de acompanhamento de um erro',
   })

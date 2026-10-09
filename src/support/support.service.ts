@@ -22,8 +22,7 @@ import { ListErrorLogsQueryDto } from './dto/list-error-logs-query.dto';
 import { CreateSupportAccountDto } from './dto/create-support-account.dto';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 
-// Nunca inclui passwordHash — projeção explícita, não confia em omissão
-// acidental de um spread.
+// Projeção explícita: nunca expõe passwordHash.
 export interface PublicSupportAccount {
   id: string;
   name: string;
@@ -48,11 +47,7 @@ function toPublicSupportAccount(user: User): PublicSupportAccount {
   };
 }
 
-// Escopo global, sem schoolId (seção 2.1) — Suporte investiga incidentes
-// em qualquer escola. Nenhum destes logs contém conteúdo pedagógico ou
-// identificação de aluno além de IDs técnicos, por construção (seção
-// 2.8.1/2.8.2): o filtro de "Suporte não vê dado sensível" já está
-// garantido pelo que é gravado, não precisa ser reforçado aqui.
+// Os logs não contêm conteúdo pedagógico por construção (só IDs técnicos).
 @Injectable()
 export class SupportService {
   constructor(
@@ -61,11 +56,7 @@ export class SupportService {
     private readonly userRepository: UserRepository,
   ) {}
 
-  // Suporte é o nível de gestão do sistema como um todo (acima de
-  // Coordenador/Diretor) — a primeira conta nasce só por seed (seção
-  // 2.8.3), mas dali em diante um Suporte já existente pode criar outro,
-  // mesmo mecanismo de senha temporária + troca obrigatória das demais
-  // contas de equipe. schoolId sempre nulo, nunca escolhido.
+  // A primeira conta nasce por script; depois, um Suporte cria outro (senha temporária + troca obrigatória).
   async createSupportAccount(
     dto: CreateSupportAccountDto,
   ): Promise<CreatedSupportAccount> {
