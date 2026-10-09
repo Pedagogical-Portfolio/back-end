@@ -10,10 +10,7 @@ import {
 import { assertAcceptedMimeType } from '../common/utils/assert-accepted-mime-type.util';
 import { assertFound } from '../common/utils/assert-found.util';
 
-// Formatos aceitos para o logo institucional. SVG fica de fora de
-// propósito: é XML executável (pode carregar <script>), e o logo é
-// renderizado dentro do documento — um SVG hostil enviado por um
-// Coordenador comprometeria quem abrisse o relatório.
+// Sem SVG: é XML executável e seria renderizado dentro do documento.
 const ALLOWED_LOGO_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 export const MAX_LOGO_SIZE_BYTES = 2 * 1024 * 1024;
 
@@ -24,9 +21,6 @@ export class EducationNetworksService {
     private readonly storageService: StorageService,
   ) {}
 
-  // Sempre resolvida a partir do schoolId do token, nunca de um networkId
-  // enviado pelo cliente — do contrário um Coordenador poderia ler/editar
-  // a identidade de outra secretaria informando o id dela.
   async findForSchool(schoolId: string): Promise<EducationNetwork> {
     return assertFound(
       await this.educationNetworkRepository.findBySchoolId(schoolId),
@@ -55,9 +49,7 @@ export class EducationNetworksService {
       'Envie uma imagem PNG, JPEG ou WEBP para o logo.',
     );
     const network = await this.findForSchool(schoolId);
-    // Nome de arquivo com timestamp: o navegador cacheia o logo pelo
-    // caminho, então reusar a mesma chave faria a troca do logo não
-    // aparecer até o cache expirar.
+    // Timestamp no nome: o navegador cacheia o logo pelo caminho.
     const key = `education-networks/${network.id}/${Date.now()}-logo`;
     const logoPath = await this.storageService.uploadArquivo(key, file);
     return this.update(schoolId, { logoPath });

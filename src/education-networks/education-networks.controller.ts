@@ -29,10 +29,7 @@ import {
 } from './education-networks.service';
 import { UpdateEducationNetworkDto } from './dto/update-education-network.dto';
 
-// Identidade institucional da rede/secretaria. Leitura liberada também ao
-// Professor porque é ele quem gera o relatório oficial do aluno — o
-// cabeçalho do documento vem daqui. Escrita fica com Coordenador e Diretor
-// (configuração administrativa, não pedagógica).
+// Leitura liberada ao Professor: ele gera o relatório oficial, cujo cabeçalho vem daqui.
 @ApiTags('Education Network')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -55,8 +52,7 @@ export class EducationNetworksController {
   @Get('logo')
   async getLogo(@CurrentSchoolId() schoolId: string) {
     const buffer = await this.educationNetworksService.readLogo(schoolId);
-    // `inline`, não `attachment`: o logo é exibido dentro do documento
-    // (a moldura do relatório o carrega com <img>), não baixado à parte.
+    // inline: o logo é exibido dentro do documento, não baixado.
     return new StreamableFile(buffer, { disposition: 'inline' });
   }
 

@@ -1,9 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, MaxLength } from 'class-validator';
 
-// Identidade institucional do documento oficial. Todos os campos são
-// opcionais — apagar tudo devolve o relatório ao cabeçalho genérico
-// (Cenário 1 da seção 8), sem exigir mudança de código.
 export class UpdateEducationNetworkDto {
   @ApiPropertyOptional({ maxLength: 200 })
   @IsOptional()

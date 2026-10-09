@@ -43,9 +43,6 @@ function buildService(
 }
 
 describe('EducationNetworksService', () => {
-  // A rede é sempre resolvida pelo schoolId do token — nunca por um
-  // networkId vindo do cliente, que permitiria ler/editar a identidade de
-  // outra secretaria.
   it('resolves the network from the authenticated schoolId', async () => {
     const { service, educationNetworkRepository } = buildService();
 
@@ -85,10 +82,7 @@ describe('EducationNetworksService', () => {
     const { service, storageService, educationNetworkRepository } =
       buildService();
 
-    // Assinatura PNG de verdade (magic bytes) — desde que
-    // assertAcceptedMimeType passou a checar o conteúdo real do arquivo,
-    // não só o Content-Type declarado, um buffer arbitrário não basta mais
-    // pra simular um upload aceito.
+    // Assinatura PNG real: o upload confere os magic bytes.
     const pngSignature = Buffer.from([
       0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
     ]);
@@ -106,7 +100,6 @@ describe('EducationNetworksService', () => {
       NETWORK_ID,
       expect.objectContaining({ logoPath: storedKey }),
     );
-    // Nunca uma URL — só o caminho no storage (CLAUDE.md).
     expect(result.logoPath).not.toMatch(/^https?:/);
   });
 
