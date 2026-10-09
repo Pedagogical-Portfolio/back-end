@@ -19,7 +19,6 @@ import { EnrollmentsService } from './enrollments.service';
 import { CreateEnrollmentDto } from './dto/create-enrollment.dto';
 import { ListEnrollmentsQueryDto } from './dto/list-enrollments-query.dto';
 
-// Só o Coordenador matricula alunos em turmas (seção 2.1/2.3).
 @ApiTags('Enrollments')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
