@@ -15,13 +15,7 @@ import { PaginationQueryDto } from '../common/dto/pagination-query.dto';
 import { CurrentSchoolId } from '../auth/decorators/current-school-id.decorator';
 import { InvitesService } from './invites.service';
 
-// Só sobra gestão (listar/revogar) — a criação de convite de Professor
-// (POST /invites) e sua aceitação (POST /invites/accept) foram removidas:
-// Professor agora nasce direto pelo Coordenador (POST /teachers), mesmo
-// mecanismo de senha temporária + troca obrigatória do Coordenador. A
-// tabela `invites` continua compartilhada com o convite de Responsável
-// (que usa endpoints próprios, POST /guardian-invites*) — por isso listar
-// e revogar continuam aqui, servindo os dois.
+// Só listar/revogar: a tabela invites ainda serve o convite de Responsável.
 @ApiTags('Invites')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
