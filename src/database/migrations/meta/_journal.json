@@ -190,6 +190,13 @@
       "when": 1791043384724,
       "tag": "0026_puzzling_hex",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1791513023875,
+      "tag": "0027_enable_rls_lock_public_api",
+      "breakpoints": true
     }
   ]
 }
