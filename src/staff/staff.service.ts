@@ -14,9 +14,6 @@ import { UpdateStaffRoleDto } from './dto/update-staff-role.dto';
 
 type StaffRole = 'teacher' | 'pedagogue';
 
-// Projeção pública do usuário — nunca expõe passwordHash (mesmo shape de
-// PublicTeacher/PublicPedagogue, mas com o role explícito: a tela unificada
-// "Usuários" precisa saber qual perfil cada linha tem).
 export interface PublicStaff {
   id: string;
   name: string;
@@ -41,10 +38,6 @@ function toPublicStaff(user: User): PublicStaff {
   };
 }
 
-// Único ponto que edita dados básicos ou troca o perfil de acesso entre
-// Professor e Pedagogo — TeachersController/PedagoguesController continuam
-// só com criar/listar/ativar-desativar (cada um do seu próprio papel);
-// isso aqui é a única operação que atravessa os dois.
 @Injectable()
 export class StaffService {
   constructor(
@@ -52,8 +45,7 @@ export class StaffService {
     private readonly teacherAssignmentRepository: TeacherAssignmentRepository,
   ) {}
 
-  // Confere tenant e papel manualmente (UserRepository não é
-  // TenantScopedRepository) — mesmo padrão de TeachersService.toggleStatus.
+  // Confere tenant e papel à mão: UserRepository não é TenantScopedRepository.
   private async findStaffOrFail(schoolId: string, id: string): Promise<User> {
     const existing = await this.userRepository.findById(id);
     if (
@@ -102,8 +94,7 @@ export class StaffService {
       return toPublicStaff(existing);
     }
 
-    // Só Professor -> Pedagogo precisa da checagem: um Pedagogo nunca tem
-    // teacher_assignments pra começo de conversa.
+    // Só Professor -> Pedagogo precisa da checagem: Pedagogo nunca tem teacher_assignments.
     if (existing.role === 'teacher' && dto.role === 'pedagogue') {
       const activeAssignments =
         await this.teacherAssignmentRepository.findActiveForTeacher(

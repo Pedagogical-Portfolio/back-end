@@ -7,9 +7,6 @@ import {
   Matches,
 } from 'class-validator';
 
-// Mesmos campos de CreateStaffAccountDto, mas todos opcionais — edição
-// parcial de Professor/Pedagogo já existente (nunca cria conta nem mexe
-// em senha).
 export class UpdateStaffDto {
   @ApiPropertyOptional()
   @IsOptional()

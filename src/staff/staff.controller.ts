@@ -9,9 +9,6 @@ import { StaffService } from './staff.service';
 import { UpdateStaffDto } from './dto/update-staff.dto';
 import { UpdateStaffRoleDto } from './dto/update-staff-role.dto';
 
-// Edição de contas de Professor/Pedagogo já criadas — a criação em si
-// continua em POST /teachers e POST /pedagogues (cada um com sua senha
-// temporária). Só o Coordenador da própria escola edita (seção 2.1).
 @ApiTags('Staff')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
