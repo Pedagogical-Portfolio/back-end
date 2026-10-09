@@ -5,6 +5,8 @@ import postgres from 'postgres';
 import { hash } from 'bcryptjs';
 import * as schema from './schema';
 import { generateAcademicTerms } from '../common/utils/generate-academic-terms.util';
+import { listNationalHolidays } from '../common/utils/national-holidays.util';
+import { REPORT_SUBMISSION_TYPES } from '../report-submissions/report-submission-types.const';
 import { ASSESSMENT_ACTIONS_SEED } from './seed-data/assessment-actions.seed-data';
 import {
   schools,
@@ -12,6 +14,7 @@ import {
   academicYears,
   academicTerms,
   assessmentActions,
+  assessmentEntries,
   classrooms,
   students,
   enrollments,
@@ -21,6 +24,10 @@ import {
   educationNetworks,
   pedagogicalRecords,
   pedagogicalRecordCompetencies,
+  attendanceRecords,
+  classContents,
+  classContentHighlights,
+  calendarEvents,
   announcements,
   readReceipts,
   reportCycles,
@@ -44,6 +51,45 @@ function daysFromNow(offsetDays: number): Date {
   return new Date(now.getTime() + offsetDays * DAY_MS);
 }
 
+// Mesma convenção de "hoje" que o backend usa pra travar data futura em
+// Frequência (attendance.service.ts#todayDateString) — UTC, não fuso
+// local. Usar a mesma base aqui evita que uma data "de ontem" na máquina
+// que roda a seed vire "de amanhã" pro backend, num fuso negativo como o
+// do Brasil.
+function toDateOnly(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+function isWeekend(dateOnly: string): boolean {
+  const day = new Date(`${dateOnly}T00:00:00Z`).getUTCDay();
+  return day === 0 || day === 6;
+}
+// Os N dias úteis mais recentes até (e incluindo) referenceDate, nunca fim
+// de semana, em ordem cronológica — usado pra popular Frequência/Conteúdo
+// diário com dado pequeno e plausível. Parametrizado por referenceDate (não
+// fixo em "hoje") porque a amostra agora precisa cair dentro da 1ª Etapa,
+// que fica inteira no passado (ver comentário mais abaixo).
+function lastSchoolDaysBefore(referenceDate: Date, count: number): string[] {
+  const result: string[] = [];
+  let offset = 0;
+  while (result.length < count) {
+    const candidate = toDateOnly(
+      new Date(referenceDate.getTime() - offset * DAY_MS),
+    );
+    if (!isWeekend(candidate)) result.push(candidate);
+    offset += 1;
+  }
+  return result.reverse();
+}
+// Primeiro sábado em ou depois de referenceDate — usado só pra posicionar o
+// evento "Sábado letivo" do calendário escolar num dia que de fato é sábado.
+function nextSaturday(referenceDate: Date): Date {
+  const result = new Date(referenceDate);
+  while (result.getUTCDay() !== 6) {
+    result.setUTCDate(result.getUTCDate() + 1);
+  }
+  return result;
+}
+
 type DevelopmentLevel = 'exploring' | 'developing' | 'consolidated';
 const LEVELS: DevelopmentLevel[] = ['exploring', 'developing', 'consolidated'];
 
@@ -56,20 +102,31 @@ const EVALUATIVE_DESCRIPTIONS = [
   'Contou uma pequena história com início, meio e fim para o grupo.',
   'Colaborou na organização dos materiais após a atividade, sem ser solicitado(a).',
   'Demonstrou autonomia ao realizar a atividade proposta, pedindo ajuda apenas quando necessário.',
+  'Reconheceu e nomeou formas e cores durante a atividade de artes.',
+  'Explorou o próprio corpo em brincadeiras que envolviam variados movimentos.',
+  'Dialogou com os colegas, expressando desejos e opiniões com clareza.',
 ];
 
 const INFORMATIVE_DESCRIPTIONS = [
   'Trouxe atestado médico justificando a falta da semana anterior.',
   'A família comunicou alteração no responsável autorizado a buscar a criança.',
-  'Apresentou pequeno mal-estar após o almoço; família foi comunicada.',
-  'Trouxe brinquedo de casa para compartilhar no dia da brincadeira livre.',
-  'A família solicitou atenção especial durante o período de adaptação escolar.',
 ];
 
 // Bootstrap de ambiente novo (seção 9.2): não existe endpoint público de
 // auto-cadastro de Coordenador/Suporte — esses usuários só nascem aqui.
 // Todos os dados abaixo são fictícios, nunca dados reais de criança
 // (Riscos e Considerações Éticas, seção 10 da proposta).
+//
+// Escopo DELIBERADAMENTE pequeno e fixo (não é o catálogo completo do
+// sistema): 1 conta por papel de gestão (Diretor/Coordenador/Pedagogo/
+// Suporte), 1 Professor com exatamente 1 turma, alunos matriculados já com
+// registro de Frequência, Conteúdo diário e Avaliação BNCC da 1ª Etapa —
+// pensado pra um teste com os profissionais já em cima do sistema
+// "completo" (histórico populado), não de uma base vazia. Nomes de pessoa
+// reais e distintos, pra dar pra reconhecer QUAL card é qual aluno durante
+// um teste manual — não gerar volume. Rodar de novo a qualquer momento
+// (TRUNCATE CASCADE abaixo) sempre volta a este mesmo estado pequeno e
+// previsível.
 async function seed() {
   // TRUNCATE CASCADE abaixo apaga TUDO antes de repovoar com dado
   // fictício — rodar isso contra produção não seria só "misturar dado de
@@ -94,15 +151,22 @@ async function seed() {
 
   console.log('Limpando dados existentes...');
   // Roda de novo a qualquer momento sem herdar lixo de sessões manuais de
-  // teste anteriores — importante pra sempre poder voltar a um estado
-  // conhecido pouco antes de uma demonstração ao vivo.
+  // teste (ou de rodadas do backend e2e, que criam turma/aluno de verdade
+  // contra este mesmo banco — ver test/*.e2e-spec.ts) — importante pra
+  // sempre poder voltar a um estado conhecido pouco antes de uma
+  // demonstração ao vivo. Tabelas novas de Frequência/Conteúdo diário
+  // listadas explicitamente, mesmo que TRUNCATE CASCADE já as alcançasse
+  // via FK em classrooms/students.
   await client`
     TRUNCATE TABLE
       education_networks, academic_terms, assessment_actions,
       assessment_entries,
       schools, users, academic_years, classrooms, students, enrollments,
       guardian_links, teacher_assignments, bncc_competencies,
-      pedagogical_records, pedagogical_record_competencies, announcements,
+      pedagogical_records, pedagogical_record_competencies,
+      attendance_records, class_contents, class_content_highlights,
+      calendar_events, calendar_event_classrooms,
+      announcements,
       read_receipts, report_cycles, report_submissions, invites,
       audit_logs, error_logs, notifications
     RESTART IDENTITY CASCADE
@@ -136,22 +200,23 @@ async function seed() {
     })
     .returning();
 
-  // Senhas de demonstração: os 5 e-mails/senhas abaixo são fixos de
-  // propósito (testes e2e do backend dependem literalmente deles — ver
-  // `backend/test/*.e2e-spec.ts`). Contas auxiliares de professor/
-  // responsável reaproveitam a MESMA senha do papel (teacher123/
-  // guardian123) pra não exigir decorar uma senha por pessoa numa
-  // demonstração ao vivo.
+  // Senhas de demonstração: os 5 e-mails/senhas de papel de gestão abaixo
+  // são fixos de propósito (testes e2e do backend dependem literalmente
+  // deles — ver `backend/test/*.e2e-spec.ts`). Contas auxiliares de
+  // responsável reaproveitam a MESMA senha do papel (guardian123) pra não
+  // exigir decorar uma senha por pessoa numa demonstração ao vivo.
   const [
     coordinatorPasswordHash,
     supportPasswordHash,
     principalPasswordHash,
+    pedagoguePasswordHash,
     teacherPasswordHash,
     guardianPasswordHash,
   ] = await Promise.all([
     hash('coordinator123', SALT_ROUNDS),
     hash('support123', SALT_ROUNDS),
     hash('principal123', SALT_ROUNDS),
+    hash('pedagogue123', SALT_ROUNDS),
     hash('teacher123', SALT_ROUNDS),
     hash('guardian123', SALT_ROUNDS),
   ]);
@@ -185,6 +250,18 @@ async function seed() {
       schoolId: school.id,
     })
     .returning();
+
+  // Pedagogo — papel distinto de Diretor (não é um apelido dele): só lê e
+  // aprova/devolve entregas de relatório (mesmo escopo de leitura de
+  // ReportSubmissionsController/ReportCyclesController), nasce só pela mão
+  // do Coordenador (PedagoguesController), nunca por auto-cadastro.
+  await db.insert(users).values({
+    name: 'Larissa Fontes',
+    email: 'pedagogo@escola-piloto.dev',
+    passwordHash: pedagoguePasswordHash,
+    role: 'pedagogue',
+    schoolId: school.id,
+  });
 
   console.log('Criando ciclos letivos...');
 
@@ -221,35 +298,43 @@ async function seed() {
   // As 3 etapas do documento oficial. São divisão do calendário letivo
   // compartilhada por todas as turmas do ano (não por turma nem por aluno)
   // — mesma regra de AcademicYearsService.create(), para as duas nunca
-  // divergirem.
-  await db.insert(academicTerms).values(
-    generateAcademicTerms(currentYearStart, currentYearEnd).map((term) => ({
-      schoolId: school.id,
-      academicYearId: currentAcademicYear.id,
-      ...term,
-    })),
-  );
+  // divergirem. A 1ª Etapa cai inteira no passado (currentYearStart até
+  // ~100 dias depois, bem antes de "hoje") — de propósito, pra poder vir
+  // 100% preenchida abaixo, como uma etapa já concluída de verdade.
+  const insertedTerms = await db
+    .insert(academicTerms)
+    .values(
+      generateAcademicTerms(currentYearStart, currentYearEnd).map((term) => ({
+        schoolId: school.id,
+        academicYearId: currentAcademicYear.id,
+        ...term,
+      })),
+    )
+    .returning();
+  const firstTerm = insertedTerms.find((term) => term.ordinal === 1)!;
 
   // Instrumento de avaliação da rede — textos transcritos do documento
-  // oficial (ver assessment-actions.seed-data.ts).
-  await db.insert(assessmentActions).values(
-    ASSESSMENT_ACTIONS_SEED.map((action, index) => ({
-      networkId: network.id,
-      experienceField: action.experienceField,
-      text: action.text,
-      displayOrder: index + 1,
-    })),
-  );
+  // oficial (ver assessment-actions.seed-data.ts). É este catálogo (não
+  // bnccCompetencies) que alimenta a tela/PDF de "Avaliação BNCC" por
+  // Campo de Experiência (NC/PC/C) — ver assessment_entries abaixo.
+  const insertedActions = await db
+    .insert(assessmentActions)
+    .values(
+      ASSESSMENT_ACTIONS_SEED.map((action, index) => ({
+        networkId: network.id,
+        experienceField: action.experienceField,
+        text: action.text,
+        displayOrder: index + 1,
+      })),
+    )
+    .returning();
 
   console.log('Criando turmas...');
 
-  const classroomNames = [
-    'Berçário',
-    'Maternal I',
-    'Maternal II',
-    'Jardim I',
-    'Jardim II',
-  ];
+  // Só 1 turma, de propósito (cenário de teste com os profissionais: 1
+  // Professor, 1 turma, já com histórico completo — não um catálogo de
+  // várias turmas em paralelo).
+  const classroomNames = ['Jardim I'];
   const insertedClassrooms = await db
     .insert(classrooms)
     .values(
@@ -260,84 +345,29 @@ async function seed() {
       })),
     )
     .returning();
-  const [bercario, maternalI, maternalII, jardimI, jardimII] =
-    insertedClassrooms;
+  const [jardimI] = insertedClassrooms;
 
-  console.log('Criando professores e atribuições...');
+  console.log('Criando professor e atribuições...');
 
-  const teacherDefs = [
-    {
+  // Só 1 conta de Professor, de propósito, vinculada à única turma —
+  // suficiente pra testar o espaço de trabalho da Turma sem o ruído de
+  // várias contas de professor auxiliares.
+  const [teacher] = await db
+    .insert(users)
+    .values({
       name: 'Camila Rodrigues',
       email: 'professor@escola-piloto.dev',
-      hash: teacherPasswordHash,
-    },
-    {
-      name: 'Bruno Tavares',
-      email: 'bruno.tavares@escola-piloto.dev',
-      hash: teacherPasswordHash,
-    },
-    {
-      name: 'Patrícia Nogueira',
-      email: 'patricia.nogueira@escola-piloto.dev',
-      hash: teacherPasswordHash,
-    },
-    {
-      name: 'Eduardo Ramos',
-      email: 'eduardo.ramos@escola-piloto.dev',
-      hash: teacherPasswordHash,
-    },
-    // Sem turma atribuída de propósito — mostra o caso "professor ocioso"
-    // na tela de Equipe (contagem de turmas = 0), não só o caso feliz.
-    {
-      name: 'Juliana Prado',
-      email: 'juliana.prado@escola-piloto.dev',
-      hash: teacherPasswordHash,
-    },
-  ];
-  const insertedTeachers = await db
-    .insert(users)
-    .values(
-      teacherDefs.map((teacher) => ({
-        name: teacher.name,
-        email: teacher.email,
-        passwordHash: teacher.hash,
-        role: 'teacher' as const,
-        schoolId: school.id,
-      })),
-    )
+      passwordHash: teacherPasswordHash,
+      role: 'teacher',
+      schoolId: school.id,
+    })
     .returning();
-  const [teacherCamila, teacherBruno, teacherPatricia, teacherEduardo] =
-    insertedTeachers;
 
-  await db.insert(teacherAssignments).values([
-    {
-      teacherId: teacherCamila.id,
-      classroomId: jardimII.id,
-      schoolId: school.id,
-    },
-    {
-      teacherId: teacherBruno.id,
-      classroomId: bercario.id,
-      schoolId: school.id,
-    },
-    {
-      teacherId: teacherPatricia.id,
-      classroomId: maternalI.id,
-      schoolId: school.id,
-    },
-    // Eduardo fica com 2 turmas de propósito — mostra o caso "professor
-    // sobrecarregado" ao lado do "ocioso" (Juliana) na mesma tela.
-    {
-      teacherId: teacherEduardo.id,
-      classroomId: maternalII.id,
-      schoolId: school.id,
-    },
-    {
-      teacherId: teacherEduardo.id,
-      classroomId: jardimI.id,
-      schoolId: school.id,
-    },
-  ]);
+  await db
+    .insert(teacherAssignments)
+    .values([
+      { teacherId: teacher.id, classroomId: jardimI.id, schoolId: school.id },
+    ]);
 
   console.log('Criando alunos e matrículas...');
 
@@ -345,153 +375,57 @@ async function seed() {
     name: string;
     dateOfBirth: string;
     classroom: (typeof insertedClassrooms)[number];
-    teacher: (typeof insertedTeachers)[number];
     consent: boolean;
   }
 
+  // 7 alunos na turma, nomes de pessoa reais e distintos (nunca "Aluno da
+  // Turma X"). Um aluno sem consentimento de imagem, de propósito — mostra
+  // o bloqueio de upload de mídia sem depender de configurar isso
+  // manualmente durante o teste. Sofia Andrade entra na mesma turma do
+  // irmão Bernardo (ver marcosAndrade abaixo) — com 1 turma só, o cenário
+  // de "responsável com mais de um filho" preserva o seletor de filho no
+  // login, só não mais em turmas diferentes.
   const studentDefs: StudentDef[] = [
-    {
-      name: 'Bernardo Andrade',
-      dateOfBirth: '2025-03-12',
-      classroom: bercario,
-      teacher: teacherBruno,
-      consent: true,
-    },
-    {
-      name: 'Isadora Farias',
-      dateOfBirth: '2025-01-22',
-      classroom: bercario,
-      teacher: teacherBruno,
-      consent: true,
-    },
-    {
-      name: 'Théo Nascimento',
-      dateOfBirth: '2024-11-08',
-      classroom: bercario,
-      teacher: teacherBruno,
-      consent: false,
-    },
-    {
-      name: 'Valentina Dias',
-      dateOfBirth: '2025-02-17',
-      classroom: bercario,
-      teacher: teacherBruno,
-      consent: true,
-    },
-
-    {
-      name: 'Miguel Azevedo',
-      dateOfBirth: '2023-06-04',
-      classroom: maternalI,
-      teacher: teacherPatricia,
-      consent: true,
-    },
-    {
-      name: 'Alice Barbosa',
-      dateOfBirth: '2023-04-19',
-      classroom: maternalI,
-      teacher: teacherPatricia,
-      consent: true,
-    },
-    {
-      name: 'Davi Correia',
-      dateOfBirth: '2023-08-30',
-      classroom: maternalI,
-      teacher: teacherPatricia,
-      consent: true,
-    },
-    {
-      name: 'Laura Pinto',
-      dateOfBirth: '2023-05-11',
-      classroom: maternalI,
-      teacher: teacherPatricia,
-      consent: false,
-    },
-
-    {
-      name: 'Heitor Moraes',
-      dateOfBirth: '2022-09-25',
-      classroom: maternalII,
-      teacher: teacherEduardo,
-      consent: true,
-    },
-    {
-      name: 'Manuela Vieira',
-      dateOfBirth: '2022-07-14',
-      classroom: maternalII,
-      teacher: teacherEduardo,
-      consent: true,
-    },
-    {
-      name: 'Enzo Cardoso',
-      dateOfBirth: '2022-10-02',
-      classroom: maternalII,
-      teacher: teacherEduardo,
-      consent: true,
-    },
-    {
-      name: 'Cecília Reis',
-      dateOfBirth: '2022-12-19',
-      classroom: maternalII,
-      teacher: teacherEduardo,
-      consent: true,
-    },
-
     {
       name: 'Arthur Gonçalves',
       dateOfBirth: '2021-05-06',
       classroom: jardimI,
-      teacher: teacherEduardo,
       consent: true,
     },
     {
       name: 'Helena Castro',
       dateOfBirth: '2021-03-28',
       classroom: jardimI,
-      teacher: teacherEduardo,
       consent: true,
     },
     {
       name: 'Lorenzo Machado',
       dateOfBirth: '2021-09-09',
       classroom: jardimI,
-      teacher: teacherEduardo,
       consent: false,
     },
     {
       name: 'Maria Clara Reis',
       dateOfBirth: '2021-01-31',
       classroom: jardimI,
-      teacher: teacherEduardo,
       consent: true,
     },
-
+    {
+      name: 'Bernardo Andrade',
+      dateOfBirth: '2022-02-14',
+      classroom: jardimI,
+      consent: true,
+    },
+    {
+      name: 'Isadora Farias',
+      dateOfBirth: '2022-06-20',
+      classroom: jardimI,
+      consent: true,
+    },
     {
       name: 'Sofia Andrade',
       dateOfBirth: '2020-04-15',
-      classroom: jardimII,
-      teacher: teacherCamila,
-      consent: true,
-    },
-    {
-      name: 'Gabriel Carvalho',
-      dateOfBirth: '2020-06-23',
-      classroom: jardimII,
-      teacher: teacherCamila,
-      consent: true,
-    },
-    {
-      name: 'Isabela Ribeiro',
-      dateOfBirth: '2020-02-10',
-      classroom: jardimII,
-      teacher: teacherCamila,
-      consent: true,
-    },
-    {
-      name: 'Pedro Henrique Nunes',
-      dateOfBirth: '2020-08-01',
-      classroom: jardimII,
-      teacher: teacherCamila,
+      classroom: jardimI,
       consent: true,
     },
   ];
@@ -510,14 +444,12 @@ async function seed() {
     )
     .returning();
 
-  // Isadora (índice 1) é matrícula recente de propósito — aluna nova, sem
-  // nenhum registro ainda (ver seção de registros pedagógicos abaixo).
   await db.insert(enrollments).values(
     insertedStudents.map((student, index) => ({
       studentId: student.id,
       classroomId: studentDefs[index].classroom.id,
       schoolId: school.id,
-      startDate: index === 1 ? daysFromNow(-9) : currentYearStart,
+      startDate: currentYearStart,
     })),
   );
 
@@ -540,68 +472,10 @@ async function seed() {
     })
     .returning();
 
+  // Um responsável por aluno, exceto Marcos Andrade (2 filhos, ambos na
+  // mesma turma) — ao entrar como Responsável na demonstração, já aparece
+  // o seletor de mais de um filho.
   const otherGuardianDefs = [
-    {
-      name: 'Beatriz Farias',
-      email: 'beatriz.farias@familia.dev',
-      students: ['Isadora Farias'],
-    },
-    {
-      name: 'Carlos Nascimento',
-      email: 'carlos.nascimento@familia.dev',
-      students: ['Théo Nascimento'],
-    },
-    {
-      name: 'Renata Dias',
-      email: 'renata.dias@familia.dev',
-      students: ['Valentina Dias'],
-    },
-    {
-      name: 'Patrícia Azevedo',
-      email: 'patricia.azevedo@familia.dev',
-      students: ['Miguel Azevedo'],
-    },
-    {
-      name: 'Rafael Azevedo',
-      email: 'rafael.azevedo@familia.dev',
-      students: ['Miguel Azevedo'],
-    },
-    {
-      name: 'Tatiane Barbosa',
-      email: 'tatiane.barbosa@familia.dev',
-      students: ['Alice Barbosa'],
-    },
-    {
-      name: 'Marcelo Correia',
-      email: 'marcelo.correia@familia.dev',
-      students: ['Davi Correia'],
-    },
-    {
-      name: 'Simone Pinto',
-      email: 'simone.pinto@familia.dev',
-      students: ['Laura Pinto'],
-    },
-    {
-      name: 'Vanessa Moraes',
-      email: 'vanessa.moraes@familia.dev',
-      students: ['Heitor Moraes'],
-    },
-    {
-      name: 'Alexandre Vieira',
-      email: 'alexandre.vieira@familia.dev',
-      students: ['Manuela Vieira'],
-    },
-    {
-      name: 'Priscila Cardoso',
-      email: 'priscila.cardoso@familia.dev',
-      students: ['Enzo Cardoso'],
-    },
-    // Camila Reis é responsável por 2 irmãos em turmas diferentes.
-    {
-      name: 'Camila Reis',
-      email: 'camila.reis@familia.dev',
-      students: ['Cecília Reis', 'Maria Clara Reis'],
-    },
     {
       name: 'Luciana Gonçalves',
       email: 'luciana.goncalves@familia.dev',
@@ -618,19 +492,14 @@ async function seed() {
       students: ['Lorenzo Machado'],
     },
     {
-      name: 'Fabiana Carvalho',
-      email: 'fabiana.carvalho@familia.dev',
-      students: ['Gabriel Carvalho'],
+      name: 'Camila Reis',
+      email: 'camila.reis@familia.dev',
+      students: ['Maria Clara Reis'],
     },
     {
-      name: 'Otávio Ribeiro',
-      email: 'otavio.ribeiro@familia.dev',
-      students: ['Isabela Ribeiro'],
-    },
-    {
-      name: 'Cristiane Nunes',
-      email: 'cristiane.nunes@familia.dev',
-      students: ['Pedro Henrique Nunes'],
+      name: 'Beatriz Farias',
+      email: 'beatriz.farias@familia.dev',
+      students: ['Isadora Farias'],
     },
   ];
 
@@ -647,8 +516,6 @@ async function seed() {
     .returning();
 
   const guardianLinkRows: (typeof guardianLinks.$inferInsert)[] = [];
-  // Marcos Andrade acompanha 2 filhos em turmas diferentes — ao entrar como
-  // Responsável na demonstração, já aparece o seletor de mais de um filho.
   for (const studentName of ['Sofia Andrade', 'Bernardo Andrade']) {
     const student = studentByName.get(studentName);
     if (!student) continue;
@@ -677,7 +544,10 @@ async function seed() {
   console.log('Criando catálogo de competências BNCC (amostra fictícia)...');
 
   // Amostra representativa dos Campos de Experiência, não o codebook
-  // oficial completo — suficiente para demonstração e testes do TCC.
+  // oficial completo — usada só pelo "Novo registro" (observação livre em
+  // texto), caminho secundário e distinto da tela de Avaliação BNCC por
+  // Campo de Experiência (essa usa assessmentActions/assessmentEntries,
+  // acima).
   const insertedCompetencies = await db
     .insert(bnccCompetencies)
     .values([
@@ -714,191 +584,271 @@ async function seed() {
       },
     ])
     .returning();
-  const competencyByCode = new Map(
-    insertedCompetencies.map((item) => [item.code, item]),
-  );
-  const allCompetencies = insertedCompetencies;
 
-  console.log('Criando registros pedagógicos e evolução BNCC...');
+  console.log('Criando registros pedagógicos de exemplo ("Novo registro")...');
 
-  interface RecordPlan {
-    description: string;
-    recordType: 'evaluative' | 'informative';
-    recordedAt: Date;
-    isDevelopmentMilestone: boolean;
-    competencyCode: string | null;
-    level: DevelopmentLevel | null;
-  }
-
-  // 3 "alunos-estrela", cada um com uma progressão real e visível de
-  // exploring → developing → consolidated no mesmo Campo de Experiência —
-  // é o que faz o Mapa de Crescimento (growth map) ter algo de fato
-  // interessante pra mostrar numa demonstração, em vez de um único ponto.
-  const starPlans = new Map<string, string>([
-    ['Miguel Azevedo', 'EI-CG-01'],
-    ['Arthur Gonçalves', 'EI-TS-01'],
-    ['Sofia Andrade', 'EI-EF-01'],
-  ]);
-  // Alunos sem registro recente (ou nenhum) — popula o alerta "Alunos sem
-  // registro" do dashboard com casos reais, incluindo um na turma "boa"
-  // (Jardim II) pra mostrar que nem toda turma bem documentada está 100%.
-  const staleStudents = new Set(['Théo Nascimento', 'Pedro Henrique Nunes']);
-  const noRecordStudents = new Set(['Isadora Farias']);
-
-  function buildRecordPlans(
-    studentName: string,
-    seedIndex: number,
-  ): RecordPlan[] {
-    if (noRecordStudents.has(studentName)) return [];
-
-    const starCompetencyCode = starPlans.get(studentName);
-    if (starCompetencyCode) {
-      const field = competencyByCode.get(starCompetencyCode)!.experienceField;
-      return [
-        {
-          description: `Primeiro contato com atividades de ${field.toLowerCase()}; ainda depende bastante da mediação do adulto.`,
-          recordType: 'evaluative',
-          recordedAt: daysFromNow(-150),
-          isDevelopmentMilestone: false,
-          competencyCode: starCompetencyCode,
-          level: 'exploring',
-        },
-        {
-          description: `Já inicia a atividade sozinho(a), mas ainda comete erros e pede ajuda em momentos-chave.`,
-          recordType: 'evaluative',
-          recordedAt: daysFromNow(-75),
-          isDevelopmentMilestone: false,
-          competencyCode: starCompetencyCode,
-          level: 'developing',
-        },
-        {
-          description: `Marco de desenvolvimento: realiza a atividade com autonomia completa, sem precisar de mediação do adulto.`,
-          recordType: 'evaluative',
-          recordedAt: daysFromNow(-14),
-          isDevelopmentMilestone: true,
-          competencyCode: starCompetencyCode,
-          level: 'consolidated',
-        },
-        {
-          description:
-            EVALUATIVE_DESCRIPTIONS[seedIndex % EVALUATIVE_DESCRIPTIONS.length],
-          recordType: 'evaluative',
-          recordedAt: daysFromNow(-40),
-          isDevelopmentMilestone: false,
-          competencyCode:
-            allCompetencies[(seedIndex + 2) % allCompetencies.length].code,
-          level: LEVELS[(seedIndex + 1) % LEVELS.length],
-        },
-      ];
-    }
-
-    if (staleStudents.has(studentName)) {
-      return [
-        {
-          description:
-            EVALUATIVE_DESCRIPTIONS[seedIndex % EVALUATIVE_DESCRIPTIONS.length],
-          recordType: 'evaluative',
-          recordedAt: daysFromNow(-45),
-          isDevelopmentMilestone: false,
-          competencyCode:
-            allCompetencies[seedIndex % allCompetencies.length].code,
-          level: LEVELS[seedIndex % LEVELS.length],
-        },
-      ];
-    }
-
-    // Alunos "normais": 1 a 3 registros espalhados nos últimos ~2 meses,
-    // alternando avaliativo/informativo e variando a competência — dá
-    // volume e variedade pros gráficos de Métricas sem repetir sempre a
-    // mesma combinação.
-    const recordCount = 1 + (seedIndex % 3);
-    const plans: RecordPlan[] = [];
-    for (let i = 0; i < recordCount; i += 1) {
-      const daysAgo = 8 + i * 18 + (seedIndex % 6);
-      const isInformative = i === recordCount - 1 && seedIndex % 4 === 0;
-      plans.push({
+  // 1 registro por aluno — pequeno de propósito, só o suficiente pra ver a
+  // timeline/mapa de crescimento com algo real. O último aluno recebe um
+  // registro informativo (isento de BNCC), pra mostrar essa distinção
+  // também; o primeiro é marcado como marco de desenvolvimento.
+  const recordInsertValues: (typeof pedagogicalRecords.$inferInsert)[] =
+    studentDefs.map((definition, index) => {
+      const isInformative = index === studentDefs.length - 1;
+      return {
         description: isInformative
-          ? INFORMATIVE_DESCRIPTIONS[
-              (seedIndex + i) % INFORMATIVE_DESCRIPTIONS.length
-            ]
-          : EVALUATIVE_DESCRIPTIONS[
-              (seedIndex + i) % EVALUATIVE_DESCRIPTIONS.length
-            ],
-        recordType: isInformative ? 'informative' : 'evaluative',
-        recordedAt: daysFromNow(-daysAgo),
-        isDevelopmentMilestone: false,
-        competencyCode: isInformative
-          ? null
-          : allCompetencies[(seedIndex + i) % allCompetencies.length].code,
-        level: isInformative ? null : LEVELS[(seedIndex + i) % LEVELS.length],
-      });
-    }
-    return plans;
-  }
-
-  const recordInsertValues: (typeof pedagogicalRecords.$inferInsert)[] = [];
-  const recordCompetencyPlan: {
-    competencyCode: string;
-    level: DevelopmentLevel;
-  }[] = [];
-  const recordOwnerIndex: number[] = [];
-
-  studentDefs.forEach((definition, index) => {
-    const student = insertedStudents[index];
-    const plans = buildRecordPlans(definition.name, index);
-    for (const plan of plans) {
-      recordInsertValues.push({
-        description: plan.description,
-        recordType: plan.recordType,
-        studentId: student.id,
-        teacherId: definition.teacher.id,
+          ? INFORMATIVE_DESCRIPTIONS[index % INFORMATIVE_DESCRIPTIONS.length]
+          : EVALUATIVE_DESCRIPTIONS[index % EVALUATIVE_DESCRIPTIONS.length],
+        recordType: isInformative
+          ? ('informative' as const)
+          : ('evaluative' as const),
+        studentId: insertedStudents[index].id,
+        teacherId: teacher.id,
         schoolId: school.id,
-        isDevelopmentMilestone: plan.isDevelopmentMilestone,
-        recordedAt: plan.recordedAt,
-      });
-      if (plan.competencyCode && plan.level) {
-        recordOwnerIndex.push(recordInsertValues.length - 1);
-        recordCompetencyPlan.push({
-          competencyCode: plan.competencyCode,
-          level: plan.level,
-        });
-      } else {
-        recordOwnerIndex.push(-1);
-      }
-    }
-  });
+        isDevelopmentMilestone: index === 0,
+        recordedAt: daysFromNow(-(10 + index * 3)),
+      };
+    });
 
-  const insertedRecords =
-    recordInsertValues.length > 0
-      ? await db
-          .insert(pedagogicalRecords)
-          .values(recordInsertValues)
-          .returning()
-      : [];
+  const insertedRecords = await db
+    .insert(pedagogicalRecords)
+    .values(recordInsertValues)
+    .returning();
 
-  // recordOwnerIndex[i] === -1 marca registro sem vínculo BNCC (informativo).
   const competencyLinkRows: (typeof pedagogicalRecordCompetencies.$inferInsert)[] =
     [];
-  let planPointer = 0;
   insertedRecords.forEach((record, index) => {
-    if (recordOwnerIndex[index] === -1) return;
-    const plan = recordCompetencyPlan[planPointer];
-    planPointer += 1;
-    const competency = competencyByCode.get(plan.competencyCode);
-    if (!competency) return;
+    if (record.recordType === 'informative') return;
+    const competency =
+      insertedCompetencies[index % insertedCompetencies.length];
     competencyLinkRows.push({
       pedagogicalRecordId: record.id,
       bnccCompetencyId: competency.id,
-      developmentLevel: plan.level,
+      developmentLevel: LEVELS[index % LEVELS.length],
     });
   });
-  if (competencyLinkRows.length > 0) {
-    await db.insert(pedagogicalRecordCompetencies).values(competencyLinkRows);
+  await db.insert(pedagogicalRecordCompetencies).values(competencyLinkRows);
+
+  console.log('Criando avaliação BNCC por Campo de Experiência (1ª Etapa)...');
+
+  // A 1ª Etapa fica inteira no passado (ver acima) — faz sentido ela vir
+  // 100% preenchida, como uma etapa já concluída de verdade. 2ª e 3ª
+  // Etapas ficam propositalmente SEM linha nenhuma: ausência de linha é
+  // "etapa ainda não avaliada" (comentário no schema), não um bug.
+  // Situação cíclica e determinística (nunca aleatória), levemente
+  // inclinada pra C/PC — parece um grupo real, sem precisar de RNG.
+  const SITUATION_CYCLE = ['C', 'C', 'PC', 'PC', 'NC'] as const;
+  const assessmentEntryRows = insertedStudents.flatMap(
+    (student, studentIndex) =>
+      insertedActions.map((action, actionIndex) => ({
+        schoolId: school.id,
+        studentId: student.id,
+        actionId: action.id,
+        termId: firstTerm.id,
+        situation:
+          SITUATION_CYCLE[
+            (studentIndex + actionIndex) % SITUATION_CYCLE.length
+          ],
+        filledById: teacher.id,
+        filledAt: daysFromNow(-90),
+      })),
+  );
+  await db.insert(assessmentEntries).values(assessmentEntryRows);
+
+  console.log('Criando frequência de exemplo...');
+
+  // 3 dias úteis já com chamada salva, dentro da 1ª Etapa (que fica inteira
+  // no passado — ver comentário acima, na criação das etapas) — não "os
+  // últimos dias úteis antes de hoje": a ideia é a 1ª Etapa chegar pros
+  // profissionais já com Frequência, Conteúdo diário E Avaliação BNCC
+  // (abaixo) completos, as 3 juntas contando a mesma história de uma etapa
+  // encerrada. Margem de 10 dias antes do fim da etapa, só pra não cair bem
+  // em cima do limite com a 2ª Etapa.
+  const [attendanceDayOldest, attendanceDayMiddle, attendanceDayRecent] =
+    lastSchoolDaysBefore(
+      new Date(firstTerm.endDate.getTime() - 10 * DAY_MS),
+      3,
+    );
+  const jardimIStudentIds = insertedStudents
+    .filter((_, index) => studentDefs[index].classroom.id === jardimI.id)
+    .map((student) => student.id);
+
+  function attendanceRowsFor(
+    classroomId: string,
+    studentIds: string[],
+    absentStudentId: string,
+  ): (typeof attendanceRecords.$inferInsert)[] {
+    const rows: (typeof attendanceRecords.$inferInsert)[] = [];
+    for (const date of [
+      attendanceDayOldest,
+      attendanceDayMiddle,
+      attendanceDayRecent,
+    ]) {
+      for (const studentId of studentIds) {
+        const isAbsentDay =
+          date === attendanceDayMiddle && studentId === absentStudentId;
+        rows.push({
+          schoolId: school.id,
+          classroomId,
+          studentId,
+          date,
+          presenceStatus: isAbsentDay ? 'absent_justified' : 'present',
+          justification: isAbsentDay ? 'Consulta médica de rotina.' : null,
+          confirmedAt: new Date(`${date}T14:30:00`),
+          recordedById: teacher.id,
+        });
+      }
+    }
+    return rows;
   }
+
+  await db
+    .insert(attendanceRecords)
+    .values(
+      attendanceRowsFor(jardimI.id, jardimIStudentIds, jardimIStudentIds[0]),
+    );
+
+  console.log('Criando conteúdo diário de exemplo...');
+
+  // Uma entrada por dia útil já registrado em Frequência acima (mesmos 3
+  // dias, dentro da 1ª Etapa) — Frequência e Conteúdo diário contando a
+  // mesma história de uma etapa já encerrada.
+  const insertedContentEntries = await db
+    .insert(classContents)
+    .values([
+      {
+        schoolId: school.id,
+        classroomId: jardimI.id,
+        date: attendanceDayOldest,
+        text: 'Roda de conversa sobre a rotina da semana, seguida de brincadeira de faz de conta no cantinho da casinha.',
+        experienceFields: [
+          'O eu, o outro e o nós',
+          'Escuta, fala, pensamento e imaginação',
+        ],
+        recordedById: teacher.id,
+      },
+      {
+        schoolId: school.id,
+        classroomId: jardimI.id,
+        date: attendanceDayMiddle,
+        text: 'Contação da história "A Casa Sonolenta", seguida de atividade de sequência lógica com os personagens.',
+        experienceFields: [
+          'Escuta, fala, pensamento e imaginação',
+          'Espaços, tempos, quantidades, relações e transformações',
+        ],
+        recordedById: teacher.id,
+      },
+      {
+        schoolId: school.id,
+        classroomId: jardimI.id,
+        date: attendanceDayRecent,
+        text: 'Atividade de pintura com tinta guache explorando cores primárias, seguida de música e movimento no pátio.',
+        experienceFields: [
+          'Traços, sons, cores e formas',
+          'Corpo, gestos e movimentos',
+        ],
+        recordedById: teacher.id,
+      },
+    ])
+    .returning();
+  const [, , contentEntryRecent] = insertedContentEntries;
+
+  // Destaque manual pra 1 aluno — nunca a turma inteira automaticamente
+  // (regra da especificação de Conteúdo diário).
+  await db.insert(classContentHighlights).values([
+    {
+      classContentId: contentEntryRecent.id,
+      studentId: jardimIStudentIds[0],
+    },
+  ]);
+
+  console.log(
+    'Criando calendário letivo da escola (feriados, recesso, sábado letivo)...',
+  );
+
+  // Mesma convenção do import de calendário (SchoolCalendarImportService):
+  // título = nome do evento quando há um, senão o rótulo da categoria — o
+  // dado da seed fica indistinguível de um evento importado pelo
+  // Coordenador. Feriados nacionais reais do ano (mesma lista do botão
+  // "Adicionar feriados nacionais"), editáveis como qualquer evento.
+  const nationalHolidayDefs = listNationalHolidays(new Date().getFullYear())
+    .filter((holiday) => !holiday.optional)
+    .map((holiday) => ({
+      title: holiday.name,
+      description: holiday.name,
+      category: 'national_holiday',
+      startDate: new Date(holiday.date),
+      endDate: new Date(holiday.date),
+    }));
+  // Marcadores de início/término de cada Etapa do ciclo atual — mesmo
+  // formato que AcademicYearsService#syncTermCalendarEvents gera de verdade
+  // (eventos de sistema, só leitura no Calendário).
+  await db.insert(calendarEvents).values(
+    insertedTerms.flatMap((term) =>
+      (
+        [
+          ['academicTermStart', `Início da ${term.label}`, term.startDate],
+          ['academicTermEnd', `Término da ${term.label}`, term.endDate],
+        ] as const
+      ).map(([sourceType, title, date]) => ({
+        schoolId: school.id,
+        title,
+        category: 'important_date',
+        startDate: date,
+        endDate: date,
+        audienceScope: 'school' as const,
+        visibleToTeachers: true,
+        visibleToGuardians: true,
+        sourceType,
+        sourceId: term.id,
+        createdById: coordinator.id,
+      })),
+    ),
+  );
+
+  const schoolBreakStart = daysFromNow(125);
+  const schoolCalendarEventDefs = [
+    ...nationalHolidayDefs,
+    {
+      title: 'Recesso',
+      description: 'Recesso escolar entre etapas.',
+      category: 'recess',
+      startDate: daysFromNow(-60),
+      endDate: daysFromNow(-57),
+    },
+    {
+      title: 'Sábado letivo',
+      description: 'Reposição de aula letiva num sábado.',
+      category: 'extra_school_day',
+      startDate: nextSaturday(daysFromNow(-80)),
+      endDate: nextSaturday(daysFromNow(-80)),
+    },
+    {
+      title: 'Férias escolares',
+      description: 'Recesso de fim do ciclo letivo atual.',
+      category: 'school_break',
+      startDate: schoolBreakStart,
+      endDate: daysFromNow(140),
+    },
+  ];
+
+  await db.insert(calendarEvents).values(
+    schoolCalendarEventDefs.map((definition) => ({
+      schoolId: school.id,
+      title: definition.title,
+      description: definition.description,
+      category: definition.category,
+      startDate: definition.startDate,
+      endDate: definition.endDate,
+      audienceScope: 'school' as const,
+      visibleToTeachers: true,
+      visibleToGuardians: true,
+      sourceType: 'manual' as const,
+      createdById: coordinator.id,
+    })),
+  );
 
   console.log('Criando comunicados e confirmações de leitura...');
 
-  const allGuardianLinks = guardianLinkRows;
   function guardiansForClassroom(classroomId: string): string[] {
     const studentIdsInClassroom = new Set(
       studentDefs
@@ -911,14 +861,14 @@ async function seed() {
     );
     return [
       ...new Set(
-        allGuardianLinks
+        guardianLinkRows
           .filter((link) => studentIdsInClassroom.has(link.studentId))
           .map((link) => link.guardianId),
       ),
     ];
   }
   const allGuardianIds = [
-    ...new Set(allGuardianLinks.map((link) => link.guardianId)),
+    ...new Set(guardianLinkRows.map((link) => link.guardianId)),
   ];
 
   const announcementDefs = [
@@ -941,40 +891,22 @@ async function seed() {
       confirmRatio: 0.6,
     },
     {
-      title: 'Passeio pedagógico — Berçário',
-      body: 'Na próxima semana, a turma do Berçário fará uma visita ao parquinho municipal. Pedimos autorização das famílias.',
-      authorId: teacherBruno.id,
-      classroomId: bercario.id,
+      title: 'Passeio pedagógico — Jardim I',
+      body: 'Na próxima semana, a turma do Jardim I fará uma visita ao parquinho municipal. Pedimos autorização das famílias.',
+      authorId: teacher.id,
+      classroomId: jardimI.id,
       requiresConfirmation: true,
       createdAt: daysFromNow(-20),
-      confirmRatio: 0.25,
+      confirmRatio: 0.5,
     },
     {
-      title: 'Atividade de culinária — Jardim II',
+      title: 'Atividade de culinária',
       body: 'Faremos uma atividade de culinária pedagógica com a turma. Pedimos confirmação de ciência sobre possíveis alergias alimentares.',
-      authorId: teacherCamila.id,
-      classroomId: jardimII.id,
+      authorId: teacher.id,
+      classroomId: jardimI.id,
       requiresConfirmation: true,
       createdAt: daysFromNow(-10),
       confirmRatio: 0.75,
-    },
-    {
-      title: 'Comunicado sobre uniforme',
-      body: 'A partir do próximo mês, o uso do uniforme completo (incluindo tênis) passa a ser obrigatório nos dias de educação física.',
-      authorId: coordinator.id,
-      classroomId: null,
-      requiresConfirmation: false,
-      createdAt: daysFromNow(-5),
-      confirmRatio: 0,
-    },
-    {
-      title: 'Reforço na leitura — Jardim I',
-      body: 'Iniciamos um projeto de incentivo à leitura em casa. Pedimos que as famílias confirmem ciência do material enviado.',
-      authorId: teacherEduardo.id,
-      classroomId: jardimI.id,
-      requiresConfirmation: true,
-      createdAt: daysFromNow(-2),
-      confirmRatio: 0.1,
     },
   ];
 
@@ -1026,7 +958,7 @@ async function seed() {
 
   const staffInviteToken = generateInviteToken();
   const guardianInviteToken = generateInviteToken();
-  const pendingInviteStudent = studentByName.get('Isabela Ribeiro')!;
+  const pendingInviteStudent = studentByName.get('Isadora Farias')!;
 
   await db.insert(invites).values([
     {
@@ -1051,116 +983,125 @@ async function seed() {
     },
   ]);
 
-  console.log('Criando ciclos de relatório e entregas...');
+  console.log('Criando ciclos de relatório e entregas (nascem das Etapas)...');
 
-  const activeAssignments = [
-    { teacherId: teacherCamila.id, classroomId: jardimII.id },
-    { teacherId: teacherBruno.id, classroomId: bercario.id },
-    { teacherId: teacherPatricia.id, classroomId: maternalI.id },
-    { teacherId: teacherEduardo.id, classroomId: maternalII.id },
-    { teacherId: teacherEduardo.id, classroomId: jardimI.id },
-  ];
+  // Ciclo de Relatório não é mais criado independente do Diretor — nasce
+  // automaticamente de cada Etapa (ReportCyclesService.syncFromTerms, seção
+  // 3 do pedido de Calendário). O seed nunca chama o serviço de verdade (só
+  // insere direto, como faz com toda outra tabela deste arquivo), mas usa
+  // o MESMO vínculo (academicTermId) e as MESMAS datas da Etapa, pra nunca
+  // divergir do que o sistema geraria sozinho. `createdById` é o
+  // Coordenador, não mais o Diretor: só Coordenador cria/edita Etapa
+  // (AcademicYearsController é @Roles('coordinator')), e é quem dispara a
+  // sincronização de verdade.
+  const secondTerm = insertedTerms.find((term) => term.ordinal === 2)!;
+  const thirdTerm = insertedTerms.find((term) => term.ordinal === 3)!;
+  const activeAssignments = [{ classroomId: jardimI.id }];
 
+  // 1ª Etapa cai inteira no passado (ver comentário acima) — ciclo já
+  // encerrado e com entregas aprovadas, como uma etapa de verdade concluída.
   const [closedCycle] = await db
     .insert(reportCycles)
     .values({
       schoolId: school.id,
       academicYearId: currentAcademicYear.id,
-      title: '1º Bimestre',
-      description: 'Relatório de acompanhamento do primeiro bimestre letivo.',
-      type: 'bimonthly',
-      startDate: currentYearStart,
-      dueDate: daysFromNow(-100),
+      academicTermId: firstTerm.id,
+      title: firstTerm.label,
+      description: null,
+      type: 'term',
+      startDate: firstTerm.startDate,
+      dueDate: firstTerm.endDate,
       status: 'closed',
-      createdById: principal.id,
+      createdById: coordinator.id,
     })
     .returning();
 
-  const [overdueCycle] = await db
+  // 2ª Etapa é a que contém "hoje" (ver comentário acima) — ciclo aberto,
+  // em andamento: alguns blocos já entregues, um ainda pendente.
+  const [inProgressCycle] = await db
     .insert(reportCycles)
     .values({
       schoolId: school.id,
       academicYearId: currentAcademicYear.id,
-      title: '2º Bimestre',
-      description: 'Relatório de acompanhamento do segundo bimestre letivo.',
-      type: 'bimonthly',
-      startDate: daysFromNow(-45),
-      dueDate: daysFromNow(-7),
+      academicTermId: secondTerm.id,
+      title: secondTerm.label,
+      description: null,
+      type: 'term',
+      startDate: secondTerm.startDate,
+      dueDate: secondTerm.endDate,
       status: 'open',
-      createdById: principal.id,
+      createdById: coordinator.id,
     })
     .returning();
 
+  // 3ª Etapa cai inteira no futuro — ciclo recém-criado, nenhuma entrega
+  // ainda.
   const [upcomingCycle] = await db
     .insert(reportCycles)
     .values({
       schoolId: school.id,
       academicYearId: currentAcademicYear.id,
-      title: '3º Bimestre',
-      description: 'Relatório de acompanhamento do terceiro bimestre letivo.',
-      type: 'bimonthly',
-      startDate: daysFromNow(-5),
-      dueDate: daysFromNow(40),
+      academicTermId: thirdTerm.id,
+      title: thirdTerm.label,
+      description: null,
+      type: 'term',
+      startDate: thirdTerm.startDate,
+      dueDate: thirdTerm.endDate,
       status: 'open',
-      createdById: principal.id,
+      createdById: coordinator.id,
     })
     .returning();
 
+  // 3 linhas por (ciclo, turma) — uma por bloco (Frequência/Avaliação/
+  // Conteúdo), mesmo fan-out que ReportCyclesService.create() já faz de
+  // verdade — o seed nunca deveria divergir do caminho real de criação.
   const submissionRows: (typeof reportSubmissions.$inferInsert)[] = [];
-  activeAssignments.forEach((assignment) => {
+  for (const assignment of activeAssignments) {
+    for (const type of REPORT_SUBMISSION_TYPES) {
+      submissionRows.push({
+        schoolId: school.id,
+        reportCycleId: closedCycle.id,
+        teacherId: teacher.id,
+        classroomId: assignment.classroomId,
+        type,
+        status: 'approved',
+        submittedAt: daysFromNow(-110),
+        reviewedById: principal.id,
+        reviewedAt: daysFromNow(-102),
+      });
+    }
+  }
+  // 2ª Etapa em andamento: mistura proposital entre os 3 blocos —
+  // Frequência e Avaliação já entregues (em análise), Conteúdo ainda
+  // pendente (o prazo real, dueDate = fim da 2ª Etapa, ainda não venceu —
+  // "hoje" cai dentro dela de propósito). Com 1 turma só, o status misto
+  // migra de "turma A vs. turma B" pra "bloco A vs. bloco B" — mostra a
+  // mesma coisa (nem tudo chega junto) e ainda de quebra evidencia os 3
+  // blocos como entregas independentes.
+  for (const type of REPORT_SUBMISSION_TYPES) {
+    const isDelivered = type !== 'conteudo';
     submissionRows.push({
       schoolId: school.id,
-      reportCycleId: closedCycle.id,
-      teacherId: assignment.teacherId,
-      classroomId: assignment.classroomId,
-      status: 'approved',
-      submittedAt: daysFromNow(-110),
-      reviewedById: principal.id,
-      reviewedAt: daysFromNow(-102),
+      reportCycleId: inProgressCycle.id,
+      teacherId: teacher.id,
+      classroomId: jardimI.id,
+      type,
+      status: isDelivered ? 'submitted' : 'pending',
+      submittedAt: isDelivered ? daysFromNow(-3) : null,
     });
-  });
-  activeAssignments.forEach((assignment, index) => {
-    // Mistura proposital: 2 entregues em dia, 1 em análise, 2 pendentes e
-    // já vencidos ("atrasado" é derivado na leitura, não persistido).
-    if (index < 2) {
+  }
+  activeAssignments.forEach((assignment) => {
+    // Ciclo recém-aberto: ninguém entregou ainda, e o prazo nem venceu.
+    for (const type of REPORT_SUBMISSION_TYPES) {
       submissionRows.push({
         schoolId: school.id,
-        reportCycleId: overdueCycle.id,
-        teacherId: assignment.teacherId,
+        reportCycleId: upcomingCycle.id,
+        teacherId: teacher.id,
         classroomId: assignment.classroomId,
-        status: 'approved',
-        submittedAt: daysFromNow(-12),
-        reviewedById: principal.id,
-        reviewedAt: daysFromNow(-9),
-      });
-    } else if (index === 2) {
-      submissionRows.push({
-        schoolId: school.id,
-        reportCycleId: overdueCycle.id,
-        teacherId: assignment.teacherId,
-        classroomId: assignment.classroomId,
-        status: 'submitted',
-        submittedAt: daysFromNow(-3),
-      });
-    } else {
-      submissionRows.push({
-        schoolId: school.id,
-        reportCycleId: overdueCycle.id,
-        teacherId: assignment.teacherId,
-        classroomId: assignment.classroomId,
+        type,
         status: 'pending',
       });
     }
-  });
-  activeAssignments.forEach((assignment) => {
-    // Ciclo recém-aberto: ninguém entregou ainda, e o prazo nem venceu.
-    submissionRows.push({
-      schoolId: school.id,
-      reportCycleId: upcomingCycle.id,
-      teacherId: assignment.teacherId,
-      classroomId: assignment.classroomId,
-      status: 'pending',
-    });
   });
   await db.insert(reportSubmissions).values(submissionRows);
 
@@ -1169,17 +1110,7 @@ async function seed() {
   await db.insert(notifications).values([
     {
       schoolId: school.id,
-      userId: teacherCamila.id,
-      type: 'report_cycle_created',
-      title: 'Novo ciclo de relatório',
-      body: `O ciclo "${upcomingCycle.title}" foi criado. Prazo de entrega: acompanhe na tela de Relatórios.`,
-      entityType: 'reportCycle',
-      entityId: upcomingCycle.id,
-      readAt: daysFromNow(-4),
-    },
-    {
-      schoolId: school.id,
-      userId: teacherEduardo.id,
+      userId: teacher.id,
       type: 'report_cycle_created',
       title: 'Novo ciclo de relatório',
       body: `O ciclo "${upcomingCycle.title}" foi criado. Prazo de entrega: acompanhe na tela de Relatórios.`,
@@ -1189,20 +1120,10 @@ async function seed() {
     },
     {
       schoolId: school.id,
-      userId: teacherBruno.id,
-      type: 'report_cycle_created',
-      title: 'Novo ciclo de relatório',
-      body: `O ciclo "${overdueCycle.title}" está com prazo vencido. Regularize sua entrega o quanto antes.`,
-      entityType: 'reportCycle',
-      entityId: overdueCycle.id,
-      readAt: null,
-    },
-    {
-      schoolId: school.id,
-      userId: teacherPatricia.id,
+      userId: teacher.id,
       type: 'report_submission_submitted',
       title: 'Entrega recebida',
-      body: 'Sua entrega do 2º Bimestre foi recebida e está em análise.',
+      body: `Sua entrega da ${secondTerm.label} (Jardim I) foi recebida e está em análise.`,
       entityType: 'reportSubmission',
       entityId: null,
       readAt: daysFromNow(-2),
@@ -1225,7 +1146,7 @@ async function seed() {
       userId: coordinator.id,
       action: 'Classroom.create',
       affectedEntity: 'Classroom',
-      entityId: jardimII.id,
+      entityId: jardimI.id,
       changeSummary: 'Turma cadastrada.',
       requestId: randomBytes(8).toString('hex'),
       createdAt: daysFromNow(-178),
@@ -1240,11 +1161,15 @@ async function seed() {
       createdAt: daysFromNow(-170),
     },
     {
-      userId: principal.id,
-      action: 'ReportCycle.create',
-      affectedEntity: 'ReportCycle',
-      entityId: overdueCycle.id,
-      changeSummary: 'Ciclo de relatório criado.',
+      // Ciclo de Relatório não nasce mais de uma ação própria do Diretor —
+      // é efeito colateral de AcademicYear.updateTerms (só Coordenador),
+      // que é a ação de verdade auditada quando um Ciclo de Relatório passa
+      // a existir (ReportCyclesService.syncFromTerms).
+      userId: coordinator.id,
+      action: 'AcademicYear.updateTerms',
+      affectedEntity: 'AcademicYear',
+      entityId: currentAcademicYear.id,
+      changeSummary: 'Datas das etapas ajustadas.',
       requestId: randomBytes(8).toString('hex'),
       createdAt: daysFromNow(-45),
     },
@@ -1252,7 +1177,7 @@ async function seed() {
       userId: coordinator.id,
       action: 'Announcement.create',
       affectedEntity: 'Announcement',
-      entityId: insertedAnnouncements[3].id,
+      entityId: insertedAnnouncements[2].id,
       changeSummary: 'Comunicado publicado.',
       requestId: randomBytes(8).toString('hex'),
       createdAt: daysFromNow(-10),
@@ -1270,7 +1195,7 @@ async function seed() {
 
   await db.insert(errorLogs).values([
     {
-      userId: teacherCamila.id,
+      userId: teacher.id,
       requestId: randomBytes(8).toString('hex'),
       message: 'Falha ao vincular competência BNCC: registro não encontrado.',
       stackTrace:
@@ -1281,7 +1206,7 @@ async function seed() {
       createdAt: daysFromNow(-3),
     },
     {
-      userId: teacherPatricia.id,
+      userId: teacher.id,
       requestId: randomBytes(8).toString('hex'),
       message: 'Tentativa de reenvio de relatório após aprovação.',
       stackTrace: null,
@@ -1319,33 +1244,33 @@ async function seed() {
   console.log('=== Credenciais de demonstração ===');
   console.table([
     {
+      papel: 'Diretor',
+      email: 'diretor@escola-piloto.dev',
+      senha: 'principal123',
+    },
+    {
       papel: 'Coordenador',
       email: 'coordenador@escola-piloto.dev',
       senha: 'coordinator123',
     },
     {
-      papel: 'Diretor',
-      email: 'diretor@escola-piloto.dev',
-      senha: 'principal123',
+      papel: 'Pedagogo',
+      email: 'pedagogo@escola-piloto.dev',
+      senha: 'pedagogue123',
     },
     { papel: 'Suporte', email: 'suporte@plataforma.dev', senha: 'support123' },
     {
-      papel: 'Professor (turma Jardim II)',
+      papel: 'Professor (Jardim I)',
       email: 'professor@escola-piloto.dev',
       senha: 'teacher123',
     },
     {
-      papel: 'Professor (demais)',
-      email: '<nome>.<sobrenome>@escola-piloto.dev',
-      senha: 'teacher123',
-    },
-    {
-      papel: 'Responsável (2 filhos)',
+      papel: 'Responsável (2 filhos: Sofia e Bernardo Andrade)',
       email: 'responsavel@escola-piloto.dev',
       senha: 'guardian123',
     },
     {
-      papel: 'Responsável (demais)',
+      papel: 'Responsável (demais alunos)',
       email: '<nome>.<sobrenome>@familia.dev',
       senha: 'guardian123',
     },
