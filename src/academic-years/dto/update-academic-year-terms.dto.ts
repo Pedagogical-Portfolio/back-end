@@ -23,11 +23,6 @@ export class AcademicTermDatesDto {
   endDate: string;
 }
 
-// Sempre as 3 etapas de uma vez, nunca uma PATCH por etapa — são
-// interdependentes (mudar onde a 1ª termina afeta onde a 2ª pode começar),
-// então validar isoladamente permitiria um estado intermediário inválido
-// (ex.: 2ª Etapa sobrepondo a 1ª por uma requisição só ainda não ter
-// chegado).
 export class UpdateAcademicYearTermsDto {
   @ApiProperty({ type: [AcademicTermDatesDto] })
   @IsArray()

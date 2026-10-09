@@ -23,7 +23,6 @@ import { CreateAcademicYearDto } from './dto/create-academic-year.dto';
 import { UpdateAcademicYearDto } from './dto/update-academic-year.dto';
 import { UpdateAcademicYearTermsDto } from './dto/update-academic-year-terms.dto';
 
-// Só o Coordenador cria/gerencia ciclos letivos (seção 2.1).
 @ApiTags('Academic Years')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

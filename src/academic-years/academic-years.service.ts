@@ -29,9 +29,6 @@ export class AcademicYearsService {
     private readonly transactionManager: TransactionManager,
   ) {}
 
-  // Início e fim do Ciclo Letivo aparecem sozinhos no Calendário (seção
-  // "Integrações" do pedido) — dois eventos pontuais, não um evento que
-  // atravessa o ano inteiro dominando visualmente todo mês da grade.
   private syncCalendarEvents(
     schoolId: string,
     academicYear: AcademicYear,
@@ -71,11 +68,6 @@ export class AcademicYearsService {
     ]);
   }
 
-  // Só o primeiro e o último dia de cada Etapa aparecem no Calendário, como
-  // no calendário oficial de referência ("início e término da etapa") —
-  // nunca a faixa inteira repetida em todo dia letivo. A Etapa continua
-  // sendo do Ciclo: estes eventos só refletem as datas dela, não são
-  // editáveis pelo Calendário.
   private syncTermCalendarEvents(
     schoolId: string,
     terms: AcademicTerm[],
@@ -109,10 +101,6 @@ export class AcademicYearsService {
     );
   }
 
-  // Um Ciclo Letivo sempre tem 3 Etapas (documento oficial) — criá-lo sem
-  // elas deixaria Avaliação/Relatório Oficial quebrados para esse ano até
-  // alguém lembrar de cadastrá-las à mão. Gravado atomicamente: um ciclo
-  // sem etapa é um estado inválido, não parcial.
   async create(
     schoolId: string,
     userId: string,
@@ -127,9 +115,6 @@ export class AcademicYearsService {
           .withTransaction(tx)
           .createInSchool(schoolId, { year: dto.year, startDate, endDate });
 
-        // Um Ciclo Letivo nasce sempre Ativo (default do schema) — vira
-        // automaticamente "o" vigente, desativando qualquer outro que a
-        // escola tivesse deixado ativo (nunca dois concorrendo).
         await this.academicYearRepository
           .withTransaction(tx)
           .deactivateOtherActiveYears(schoolId, academicYear.id);
@@ -150,8 +135,6 @@ export class AcademicYearsService {
 
     await this.syncCalendarEvents(schoolId, created, userId);
     await this.syncTermCalendarEvents(schoolId, terms, userId, 'active');
-    // Cada Etapa já nasce com seu Ciclo de Relatório correspondente (seção 3
-    // do pedido de Calendário) — nunca um ciclo criado manualmente depois.
     await this.reportCyclesService.syncFromTerms(schoolId, terms, userId);
     return created;
   }
@@ -222,9 +205,6 @@ export class AcademicYearsService {
           .toggleStatus(id, status),
         'Ciclo letivo não encontrado',
       );
-      // Mesma regra de create(): ativar um Ciclo Letivo desativa qualquer
-      // outro que a escola tivesse deixado ativo (nunca dois concorrendo
-      // por quem é "o" vigente).
       if (status === 'active') {
         await this.academicYearRepository
           .withTransaction(tx)
@@ -242,24 +222,7 @@ export class AcademicYearsService {
     return updated;
   }
 
-  // A leitura das etapas já existe em GET /assessments/terms (usada tanto
-  // pelo Professor quanto pelo Coordenador) — sem duplicar aqui, pra não
-  // arriscar duas fontes de leitura divergirem no futuro.
-  //
-  // As 3 etapas sempre juntas numa única chamada (nunca uma PATCH por
-  // etapa) — são interdependentes (mudar onde a 1ª termina afeta onde a 2ª
-  // pode começar), validar isoladamente permitiria uma sobreposição
-  // transitória. Fonte única de "quando é a 2ª Etapa" pro sistema inteiro
-  // (Avaliação BNCC via GET /assessments/terms, Frequência via
-  // classificação por data) — outra tabela/endpoint nunca deve reinventar
-  // essa divisão.
-  // Extraído de updateTerms() pra ser reaproveitado pela importação de
-  // calendário (SchoolCalendarImportService#previewImport) — a prévia
-  // precisa detectar a mesma sobreposição/ordem/fora-do-período que a
-  // confirmação detectaria, com a MESMA regra, nunca uma reimplementação
-  // paralela (senão a prévia podia aprovar uma combinação que a
-  // confirmação de fato rejeitaria). Não persiste nada — só valida e
-  // devolve as etapas já resolvidas, prontas pra gravar.
+  // As 3 etapas são validadas juntas: o fim de uma limita o início da seguinte.
   resolveTermUpdates(
     academicYear: AcademicYear,
     existingTerms: AcademicTerm[],
@@ -296,9 +259,7 @@ export class AcademicYearsService {
         );
       }
     }
-    // Gaps são permitidos (ex.: recesso entre etapas, sem aula) — só
-    // sobreposição e ordem trocada são proibidas, porque tornariam uma
-    // data classificável em mais de uma etapa ao mesmo tempo.
+    // Intervalo entre etapas é permitido; só sobreposição e ordem trocada não.
     for (let index = 1; index < resolved.length; index += 1) {
       if (resolved[index].startDate < resolved[index - 1].endDate) {
         throw new BadRequestException(
@@ -349,9 +310,6 @@ export class AcademicYearsService {
       return rows.sort((a, b) => a.ordinal - b.ordinal);
     });
 
-    // Editar a Etapa reflete imediatamente no Calendário e no Ciclo de
-    // Relatório correspondente (seção 6 do pedido de Calendário) — mesmo
-    // ponto único de sincronização usado na criação do ciclo letivo.
     await this.syncTermCalendarEvents(
       schoolId,
       updated,

@@ -67,9 +67,6 @@ function buildService(
 }
 
 describe('AcademicYearsService.create', () => {
-  // Início e fim do Ciclo Letivo aparecem sozinhos no Calendário sem
-  // recadastro manual (seção "Integrações" do pedido) — dois eventos
-  // pontuais, um por ponta, nunca um único evento cobrindo o ano inteiro.
   it('syncs a start and an end calendar event, visible to school-wide staff and guardians', async () => {
     const created = {
       id: 'ay-1',
@@ -111,10 +108,6 @@ describe('AcademicYearsService.create', () => {
     );
   });
 
-  // Sem isso, um Ciclo Letivo nasce sem as 3 Etapas do documento oficial —
-  // Avaliação/Relatório Oficial ficariam quebrados para esse ano até
-  // alguém lembrar de cadastrá-las manualmente (o que hoje só o script de
-  // seed faz, preso a um único ano hardcoded).
   it('generates the 3 terms of the school year, evenly split and linked to the new academic year', async () => {
     const created = {
       id: 'ay-1',
@@ -159,8 +152,6 @@ describe('AcademicYearsService.create', () => {
     ]);
   });
 
-  // Seção 3 do pedido de Calendário: cada Etapa já nasce com seu Ciclo de
-  // Relatório correspondente, nunca um ciclo criado manualmente depois.
   it('syncs report cycles from the freshly created terms', async () => {
     const created = {
       id: 'ay-1',
@@ -193,12 +184,6 @@ describe('AcademicYearsService.create', () => {
     );
   });
 
-  // Bug real: nada impedia dois Ciclos Letivos "Ativos" na mesma escola ao
-  // mesmo tempo (hoje findCurrent() também filtra por data, mas isso só
-  // corrige a LEITURA — manter o status arrumado evita acumular lixo)
-  // — um ciclo de teste esquecido Ativo (ex. 2034) sequestrava a importação de
-  // calendário de um ciclo de verdade (2026). O recém-criado vira o único
-  // ativo, sempre.
   it('deactivates any other academic year left active in the school', async () => {
     const created = {
       id: 'ay-2',
@@ -432,8 +417,6 @@ describe('AcademicYearsService.updateTerms', () => {
     },
   ];
 
-  // Item 3 do pedido: o Calendário marca só o primeiro e o último dia de
-  // cada Etapa, nunca a faixa inteira — e reflete na hora uma data editada.
   it('marks only the start and end day of each term on the calendar', async () => {
     const { service, calendarEventsService } = buildTermsService();
 
@@ -466,7 +449,6 @@ describe('AcademicYearsService.updateTerms', () => {
         endDate: new Date('2026-09-01'),
       }),
     );
-    // 3 Etapas × (início + término) — nenhum evento cobrindo a faixa toda.
     expect(calendarEventsService.upsertSystemEvent).toHaveBeenCalledTimes(6);
   });
 
@@ -502,8 +484,6 @@ describe('AcademicYearsService.updateTerms', () => {
     expect(result.map((term) => term.ordinal)).toEqual([1, 2, 3]);
   });
 
-  // Seção 6 do pedido de Calendário: editar a Etapa reflete imediatamente
-  // no Ciclo de Relatório correspondente.
   it('syncs report cycles from the freshly updated terms', async () => {
     const { service, reportCyclesService } = buildTermsService();
 
