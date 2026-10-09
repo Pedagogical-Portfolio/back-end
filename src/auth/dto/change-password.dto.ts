@@ -3,10 +3,7 @@ import { IsOptional, IsString } from 'class-validator';
 import { IsStrongPassword } from '../../common/utils/password-policy.util';
 
 export class ChangePasswordDto {
-  // Opcional aqui de propósito: se é obrigatório ou não depende de
-  // mustChangePassword, que é estado de sessão do usuário autenticado, não
-  // um campo irmão deste DTO — a obrigatoriedade é decidida no service
-  // (AuthService.changePassword), não aqui.
+  // A obrigatoriedade depende de mustChangePassword e é decidida no AuthService.
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()

@@ -15,11 +15,7 @@ import type { AuthenticatedUser } from './types/authenticated-user.type';
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  // Proteção básica contra força bruta (seção 9.4): limite mais estrito
-  // que o default global do ThrottlerModule, específico deste endpoint.
-  // Sem isto, o modo de manutenção (flag no banco) trancaria o Suporte
-  // pra fora — sem conseguir logar, ninguém consegue desativá-lo depois.
-  // Não pula o bloqueio incondicional de MAINTENANCE_MODE (env var).
+  // Passa pela flag de manutenção do banco, senão o Suporte não conseguiria desativá-la.
   @ApiOperation({ summary: 'Autentica com e-mail e senha' })
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @SkipMaintenanceCheck()
@@ -43,11 +39,6 @@ export class AuthController {
     return user;
   }
 
-  // Todo papel autenticado troca a própria senha aqui — primeiro acesso
-  // com senha temporária (mustChangePassword) e troca voluntária a
-  // qualquer momento, sem @Roles(): igual a /auth/me, aberto a qualquer
-  // papel. Mesmo limite de tentativas do login: errar a senha atual
-  // repetidas vezes é a mesma classe de força bruta.
   @ApiOperation({ summary: 'Troca a senha do usuário autenticado' })
   @ApiBearerAuth()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })

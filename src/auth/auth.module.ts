@@ -21,11 +21,7 @@ import { RolesGuard } from './guards/roles.guard';
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy, RolesGuard],
-  // JwtModule exportado além de AuthService/RolesGuard — MaintenanceGuard
-  // (guard global em AppModule) precisa de JwtService pra decodificar o
-  // token na mão, já que roda antes de qualquer guard por-controller
-  // (JwtAuthGuard incluído) e por isso não pode depender de request.user
-  // já populado.
+  // JwtModule exportado: o MaintenanceGuard decodifica o token antes do JwtAuthGuard.
   exports: [AuthService, RolesGuard, JwtModule],
 })
 export class AuthModule {}

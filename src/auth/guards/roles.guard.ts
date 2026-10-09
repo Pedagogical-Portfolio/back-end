@@ -6,8 +6,7 @@ import type {
   UserRole,
 } from '../types/authenticated-user.type';
 
-// RBAC per Guia de Implementação seção 2.1 — must run after JwtAuthGuard so
-// request.user is already populated.
+// Precisa rodar depois do JwtAuthGuard (usa request.user).
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}

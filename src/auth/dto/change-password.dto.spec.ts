@@ -14,7 +14,6 @@ describe('ChangePasswordDto', () => {
   });
 
   it('rejects a password missing a required character class', async () => {
-    // Tudo minúsculo + número, sem maiúscula nem caractere especial.
     const errors = await validateNewPassword('alllower1');
     expect(errors.length).toBeGreaterThan(0);
     expect(errors[0].constraints).toHaveProperty('isStrongPassword');

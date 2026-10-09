@@ -65,8 +65,6 @@ export class AuthService {
     return this.issueTokens(user);
   }
 
-  // Public so InvitesService can log a user in immediately after they
-  // accept an invite, without duplicating token-issuing logic.
   async issueTokens(user: User): Promise<TokenPair> {
     const payload: AccessTokenPayload = {
       sub: user.id,
@@ -86,16 +84,11 @@ export class AuthService {
     return { accessToken, refreshToken };
   }
 
-  // Único endpoint de troca de senha pra qualquer papel — primeiro acesso
-  // (senha temporária) e troca voluntária (já autenticado normalmente)
-  // convergem aqui, cada um com sua própria regra de "senha atual".
   async changePassword(
     currentUser: AuthenticatedUser,
     dto: ChangePasswordDto,
   ): Promise<TokenPair> {
-    // Busca fresca do banco, nunca confia no mustChangePassword do JWT em
-    // mãos pra essa decisão — o token pode ser de antes de uma troca
-    // anterior nesta mesma sessão (mesma disciplina que refresh() já usa).
+    // Lido do banco: o mustChangePassword do JWT pode estar desatualizado.
     const user = await this.userRepository.findById(currentUser.userId);
     if (!user || user.status !== 'active') {
       throw new UnauthorizedException('Usuário inválido');
@@ -113,8 +106,7 @@ export class AuthService {
         throw new UnauthorizedException('Senha atual incorreta.');
       }
     }
-    // Se mustChangePassword for true, a senha atual não é pedida — o
-    // login que acabou de acontecer com a senha temporária já é a prova.
+    // Com mustChangePassword, a senha atual não é exigida: o login com a temporária já a provou.
 
     const passwordHash = await hash(dto.newPassword, PASSWORD_SALT_ROUNDS);
     const updated = await this.userRepository.update(user.id, {
@@ -125,10 +117,7 @@ export class AuthService {
       throw new UnauthorizedException('Usuário inválido');
     }
 
-    // Reemite os tokens com mustChangePassword: false já embutido — sem
-    // isso, o access token em mãos continuaria dizendo "true" por até 30
-    // min mesmo após a troca, e o frontend jogaria a pessoa de volta pra
-    // tela de trocar senha.
+    // Reemite os tokens para o access token não seguir com mustChangePassword: true.
     return this.issueTokens(updated);
   }
 }
