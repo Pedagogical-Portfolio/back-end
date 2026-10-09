@@ -19,10 +19,7 @@ export class StudentsWithoutRecordsQueryDto {
   @CsvUuidList()
   teacherIds?: string[];
 
-  // Coordenador escolhe (default 'student', nominal); Diretor sempre recebe
-  // 'classroom' — o serviço ignora este campo para esse papel, nunca confia
-  // no cliente para a regra de privacidade (seção RBAC do Bloco 2: Diretor
-  // nunca vê conteúdo/identificação de aluno individual).
+  // O Diretor sempre recebe 'classroom' (o service ignora o campo): nunca identifica aluno.
   @ApiPropertyOptional({
     enum: ['student', 'classroom'],
     description: 'Ignorado para o Diretor — o servidor força "classroom".',

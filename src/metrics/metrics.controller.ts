@@ -12,14 +12,7 @@ import { StudentsWithoutRecordsQueryDto } from './dto/students-without-records-q
 import { ClassroomActivityQueryDto } from './dto/classroom-activity-query.dto';
 import { ReportDeliveryQueryDto } from './dto/report-delivery-query.dto';
 
-// Dashboard do Coordenador (Bloco 3, nível turma) por padrão — só os
-// endpoints que o dashboard do Diretor de fato consome (nível
-// institucional) ganham `@Roles` próprio abrindo para 'principal' também.
-// Deliberado: as métricas do Diretor são outras (evolução no tempo,
-// entrega de relatório, atividade por turma), então herdar acesso aos 4
-// endpoints "por turma"/"por professor" que o dashboard dele nunca chama
-// seria abrir RBAC sem necessidade, só porque tecnicamente não vaza dado
-// individual.
+// Só os endpoints usados pelo dashboard do Diretor abrem para 'principal'.
 @ApiTags('Metrics')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -66,9 +59,6 @@ export class MetricsController {
     return this.metricsService.getAnnouncementConfirmationRate(schoolId, query);
   }
 
-  // Único endpoint de métrica que também aceita o Diretor: a regra de
-  // privacidade (nunca identificar aluno para esse papel) é decidida aqui,
-  // no servidor — forçando groupBy='classroom' — e não no cliente.
   @ApiOperation({
     summary:
       'Alunos sem registro recente (Diretor sempre recebe agrupado por turma, nunca por aluno)',

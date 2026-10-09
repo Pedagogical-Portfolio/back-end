@@ -22,7 +22,6 @@ describe('MetricsService', () => {
           { id: 'r-1', studentId: 'student-1', teacherId: 't-1' },
           { id: 'r-2', studentId: 'student-1', teacherId: 't-1' },
           { id: 'r-3', studentId: 'student-2', teacherId: 't-1' },
-          // aluno desligado depois do registro — sem matrícula ativa hoje.
           { id: 'r-4', studentId: 'student-3', teacherId: 't-1' },
         ]),
       } as unknown as PedagogicalRecordRepository;
@@ -218,12 +217,10 @@ describe('MetricsService', () => {
 
       const result = await service.getStudentsWithoutRecords(
         SCHOOL_ID,
-        { days: 7, groupBy: 'student' }, // ignorado — o controller força 'classroom' para o Diretor
+        { days: 7, groupBy: 'student' },
         'classroom',
       );
 
-      // s-1 nunca registrado, s-2 registrado há muito tempo → 2 em classroom-a;
-      // s-3 nunca registrado → 1 em classroom-b. Nenhum nome de aluno no resultado.
       expect(result).toEqual(
         expect.arrayContaining([
           {
@@ -262,7 +259,6 @@ describe('MetricsService', () => {
               requiresConfirmation: true,
               createdAt: new Date('2026-03-01T00:00:00.000Z'),
             },
-            // não exige confirmação — não conta como oportunidade elegível.
             {
               id: 'ann-2',
               requiresConfirmation: false,

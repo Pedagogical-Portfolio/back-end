@@ -80,10 +80,6 @@ export interface ReportDeliveryItem {
 
 const DEFAULT_LOW_ACTIVITY_THRESHOLD = 5;
 
-// Métricas do Coordenador (Bloco 3, nível turma). Cada método monta seu
-// resultado compondo repositórios já existentes — sem tabela de fato
-// dedicada, porque o volume do piloto (~10 usuários) não justifica uma
-// camada de agregação pré-computada.
 @Injectable()
 export class MetricsService {
   constructor(
@@ -115,9 +111,6 @@ export class MetricsService {
     ];
   }
 
-  // Turmas-alvo de um filtro: as informadas, ou todas as ativas da escola —
-  // e, se teacherIds veio junto, só as que algum daqueles professores
-  // atende agora.
   private async resolveTargetClassroomIds(
     schoolId: string,
     classroomIds: string[] | undefined,
@@ -189,8 +182,7 @@ export class MetricsService {
     const counts = new Map<string, number>();
     for (const record of records) {
       const classroomId = classroomByStudent.get(record.studentId);
-      // Aluno sem matrícula ativa (desligado depois do registro) não entra
-      // no gráfico — não há turma atual para atribuir a ele.
+      // Aluno sem matrícula ativa não entra: não há turma atual para atribuir.
       if (!classroomId) continue;
       counts.set(classroomId, (counts.get(classroomId) ?? 0) + 1);
     }
@@ -425,9 +417,6 @@ export class MetricsService {
     );
   }
 
-  // Diretor, Bloco 3: evolução de registros mês a mês. Puramente agregado —
-  // nenhum texto de registro, nenhum nome de aluno — por isso não precisa
-  // do mesmo cuidado de RBAC de "alunos sem registro".
   async getRecordsOverTime(
     schoolId: string,
     filters: MetricsFilterQueryDto,
@@ -446,12 +435,7 @@ export class MetricsService {
     });
   }
 
-  // Diretor, Bloco 3: "turmas com baixa atividade" + "comparativo entre
-  // turmas" são a mesma base de dados vista de dois jeitos (limiar
-  // absoluto vs. per capita) — um único endpoint evita duplicar a
-  // agregação por turma que getRecordsByClassroom já faz, mas esta versão
-  // inclui turma com ZERO registros (a outra métrica, "quem documentou
-  // mais", não precisa disso; esta, "quem documentou pouco ou nada", precisa).
+  // Inclui turmas com ZERO registros ("quem documentou pouco ou nada").
   async getClassroomActivity(
     schoolId: string,
     query: ClassroomActivityQueryDto,
@@ -512,9 +496,7 @@ export class MetricsService {
     );
   }
 
-  // Diretor, Bloco 3: taxa de entrega de um CicloRelatorio específico, por
-  // professor ou por turma. "Atrasado" é derivado (pending + prazo vencido),
-  // nunca um status persistido — mesma decisão já tomada na Fatia 2.
+  // "Atrasado" é derivado (pending + prazo vencido), nunca persistido.
   async getReportDelivery(
     schoolId: string,
     reportCycleId: string,
