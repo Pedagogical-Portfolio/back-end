@@ -3,13 +3,35 @@ import { ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
+import postgres from 'postgres';
 import { AppModule } from './app.module';
 import { requestIdMiddleware } from './common/middleware/request-id.middleware';
 import { validationExceptionFactory } from './common/validation-exception.factory';
 import { parseCorsOrigins } from './common/utils/cors-origins.util';
 import { parseTrustProxyHops } from './common/utils/trust-proxy.util';
+import {
+  findPendingMigrations,
+  readMigrationJournal,
+} from './database/migration-guard';
+
+async function assertDatabaseIsMigrated(): Promise<void> {
+  if (process.env.NODE_ENV !== 'production') return;
+  const client = postgres(process.env.DATABASE_URL ?? '', {
+    max: 1,
+    prepare: false,
+  });
+  const pending = await findPendingMigrations(client, readMigrationJournal());
+  await client.end();
+  if (pending.length > 0) {
+    console.error(
+      `Migrations pendentes no banco: ${pending.join(', ')}. Aplique com "npx drizzle-kit migrate" antes do deploy (OPERATIONS.md).`,
+    );
+    process.exit(1);
+  }
+}
 
 async function bootstrap() {
+  await assertDatabaseIsMigrated();
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.set('trust proxy', parseTrustProxyHops(process.env.TRUST_PROXY_HOPS));
