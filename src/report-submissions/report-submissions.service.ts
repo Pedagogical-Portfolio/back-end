@@ -32,22 +32,14 @@ const ACCEPTED_MIME_TYPES = [
 ];
 export const MAX_REPORT_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
-// A chave de armazenamento nunca usa o nome de arquivo enviado pelo
-// cliente (`file.originalName`) — ele é texto livre, e usá-lo pra montar
-// um caminho de disco abriria path traversal (ex.: um nome de arquivo
-// "../../../etc/passwd"). A extensão vem daqui, de um mapa fechado
-// derivado do mime type já validado por `assertAcceptedMimeType`, nunca do
-// texto do próprio nome. O nome original de exibição continua guardado à
-// parte, na coluna `fileName`.
+// A extensão vem do mime type validado, nunca do nome enviado (path traversal).
 const STORAGE_EXTENSION_BY_MIME_TYPE: Record<string, string> = {
   'application/pdf': '.pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
     '.docx',
 };
 
-// Status que ainda aceitam upload — tudo que não seja 'approved'. Uma
-// decisão de aprovação já tomada não pode ser sobrescrita silenciosamente
-// por um novo arquivo; qualquer outro estado (inclusive 'returned') pode.
+// Aprovação já tomada não é sobrescrita por novo arquivo; 'returned' aceita.
 const UPLOADABLE_STATUSES = new Set([
   'pending',
   'submitted',
@@ -75,9 +67,6 @@ export class ReportSubmissionsService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
-  // Badge "Relatórios" do Coordenador (quantas aguardam revisão agora) e
-  // "% de entrega" do Diretor (quantas já saíram de 'pending', aprovadas ou
-  // não) — a mesma agregação serve os dois cards da Home.
   async getStats(
     schoolId: string,
     reportCycleId?: string,
@@ -107,10 +96,6 @@ export class ReportSubmissionsService {
     return REPORT_SUBMISSION_TYPE_LABELS[type as ReportSubmissionType] ?? type;
   }
 
-  // Quem aprovou/devolveu não aparecia em lugar nenhum da interface, embora
-  // já estivesse salvo (reviewedById) — numa escola com mais de um
-  // Coordenador/Diretor revisando, não dava pra saber quem tomou a decisão
-  // sem consultar o log de auditoria direto no banco.
   private async withReviewerNames<T extends ReportSubmission>(
     submissions: T[],
   ): Promise<(T & { reviewedByName: string | null })[]> {
@@ -162,12 +147,7 @@ export class ReportSubmissionsService {
     };
   }
 
-  // O Professor não tem acesso a GET /report-cycles (só principal/coordinator
-  // podem listar ciclos — ver ReportCyclesController), então "minhas entregas"
-  // precisa devolver título/prazo do ciclo já resolvidos, ou a tela do
-  // Professor não teria como saber do que se trata cada entrega. Mesma lógica
-  // já usada em StudentReport.studentName: o backend resolve o que o
-  // consumidor precisa em vez de expor uma segunda rota restrita a outro papel.
+  // Título e prazo do ciclo resolvidos aqui: o Professor não acessa GET /report-cycles.
   async findMine(
     schoolId: string,
     teacherId: string,
@@ -267,22 +247,16 @@ export class ReportSubmissionsService {
         fileSize: file.buffer.byteLength,
         submittedAt: new Date(),
         returnReason: null,
-        // Substitui a nota anterior (não acumula) — é contextual a este envio
-        // específico, igual ao returnReason acima.
+        // Substitui a nota anterior: é contextual a este envio.
         teacherNotes: teacherNotes ?? null,
-        // Zera a revisão anterior — reviewedById/reviewedAt são de um
-        // arquivo que este envio acabou de substituir; sem isso, a tela do
-        // Professor mostrava "Aprovado por X" num relatório que, de novo,
-        // está só 'submitted', esperando revisão do arquivo novo.
+        // Zera a revisão: era do arquivo que este envio substituiu.
         reviewedById: null,
         reviewedAt: null,
       }),
       'Entrega não encontrada',
     );
 
-    // Coordenador aprova/devolve tanto quanto o Diretor (mesmo @Roles do
-    // controller) — avisar só o Diretor deixava quem também revisa sem
-    // nenhum sinal de que havia algo novo para olhar.
+    // O Coordenador também revisa: avisa Diretor e Coordenador.
     const [principals, coordinators] = await Promise.all([
       this.userRepository.findManyActiveByRoleInSchool(schoolId, 'principal'),
       this.userRepository.findManyActiveByRoleInSchool(schoolId, 'coordinator'),

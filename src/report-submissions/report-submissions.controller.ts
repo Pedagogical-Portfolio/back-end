@@ -35,11 +35,6 @@ import { ListReportSubmissionsQueryDto } from './dto/list-report-submissions-que
 import { ReturnReportSubmissionDto } from './dto/return-report-submission.dto';
 import { UploadReportSubmissionFileDto } from './dto/upload-report-submission-file.dto';
 
-// Visão do Diretor/Coordenador/Pedagogo (todas as entregas da escola —
-// Pedagogo tem o mesmo escopo de leitura+aprovação aqui, mas nunca cria/
-// edita/fecha ciclo, ver ReportCyclesController). A visão do Professor (só
-// as próprias) fica em MyReportSubmissionsController — mesma separação já
-// usada em MyClassroomsModule vs. o módulo do Coordenador.
 @ApiTags('Report Submissions')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -115,10 +110,6 @@ export class ReportSubmissionsController {
   }
 }
 
-// Visão do Professor: só as próprias entregas, e é o único que pode
-// enviar o arquivo — endpoint separado porque o papel permitido é outro
-// (teacher, não principal/coordinator) e a rota de upload não deve nem
-// aparecer no Swagger do console institucional.
 @ApiTags('My Report Submissions (Teacher)')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

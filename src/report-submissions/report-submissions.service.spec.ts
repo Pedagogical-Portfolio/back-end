@@ -49,8 +49,6 @@ describe('ReportSubmissionsService.getStats', () => {
   });
 
   it('treats returned submissions as delivered, not pending', async () => {
-    // "Devolvido" significa que o professor já entregou pelo menos uma vez —
-    // não deve contar como se nada tivesse sido feito.
     const service = buildService({ pending: 1, returned: 1 });
     const stats = await service.getStats(SCHOOL_ID);
     expect(stats.deliveryRate).toBe(50);
@@ -58,9 +56,6 @@ describe('ReportSubmissionsService.getStats', () => {
 });
 
 describe('ReportSubmissionsService.findMine', () => {
-  // O Professor não tem acesso a GET /report-cycles (só principal/coordinator
-  // podem listar ciclos), então "minhas entregas" precisa devolver
-  // título/prazo do ciclo já resolvidos pelo backend.
   it('enriches each submission with its report cycle title and due date', async () => {
     const submission = {
       id: 'sub-1',
@@ -130,9 +125,6 @@ describe('ReportSubmissionsService.findMine', () => {
 });
 
 describe('ReportSubmissionsService.uploadFile', () => {
-  // Coordenador aprova/devolve tanto quanto o Diretor (mesmo @Roles do
-  // ReportSubmissionsController) — antes desta correção só o Diretor era
-  // avisado de uma nova entrega, deixando o Coordenador sem sinal nenhum.
   it('notifies both principals and coordinators, not just principals', async () => {
     const submission = {
       id: 'sub-1',
@@ -182,8 +174,6 @@ describe('ReportSubmissionsService.uploadFile', () => {
     );
   });
 
-  // teacherNotes existia como coluna desde o schema original, mas nenhum
-  // DTO expunha um jeito de escrever nela.
   it('stores the optional teacherNotes alongside the file, replacing any previous note', async () => {
     const reportSubmissionRepository = {
       findByIdInSchool: jest.fn().mockResolvedValue({
@@ -268,12 +258,6 @@ describe('ReportSubmissionsService.uploadFile', () => {
     );
   });
 
-  // Achado na verificação em navegador do perfil Pedagogo: reenviar um
-  // relatório devolvido reabria o status pra 'submitted' (decisão já
-  // implementada), mas reviewedById/reviewedAt continuavam apontando pra
-  // quem revisou o ARQUIVO ANTERIOR — MyReportSubmissionsPage lia isso e
-  // mostrava "Aprovado por <revisor antigo>" num relatório que, de novo,
-  // só está entregue, esperando revisão do arquivo novo.
   it('clears the previous reviewer/review date on re-upload, since it belongs to the file being replaced', async () => {
     const reportSubmissionRepository = {
       findByIdInSchool: jest.fn().mockResolvedValue({
@@ -316,9 +300,6 @@ describe('ReportSubmissionsService.uploadFile', () => {
 });
 
 describe('ReportSubmissionsService.approve', () => {
-  // Antes desta correção, approve() atualizava o status mas nunca avisava o
-  // professor — diferente de returnSubmission(), que sempre notificou. O
-  // professor ficava sem nenhum sinal de que o relatório foi aceito.
   it('notifies the teacher once the submission is approved', async () => {
     const submission = {
       id: 'sub-1',
@@ -360,9 +341,6 @@ describe('ReportSubmissionsService.approve', () => {
 });
 
 describe('ReportSubmissionsService.findAll', () => {
-  // reviewedById já existia no modelo, mas nenhuma tela mostrava quem
-  // aprovou/devolveu — numa escola com mais de um revisor, essa informação
-  // só existia consultando o log de auditoria direto no banco.
   it('resolves reviewedById into a reviewer name', async () => {
     const reportSubmissionRepository = {
       findManyFiltered: jest.fn().mockResolvedValue({
