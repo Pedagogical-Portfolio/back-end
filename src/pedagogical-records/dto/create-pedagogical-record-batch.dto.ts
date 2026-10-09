@@ -27,14 +27,11 @@ export class CreatePedagogicalRecordBatchDto {
   @IsNotEmpty()
   description: string;
 
-  // Registros avaliativos exigem BNCC; informativos ficam isentos (seção 2.4).
   @ApiProperty({ enum: ['evaluative', 'informative'] })
   @IsIn(['evaluative', 'informative'])
   recordType: 'evaluative' | 'informative';
 
-  // Formato legado: só os ids, sem nível. Mantido porque a fila offline do
-  // cliente pode conter lotes serializados antes do campo abaixo existir —
-  // descartá-los faria o professor perder registros feitos sem internet.
+  // Formato legado: a fila offline pode ter lotes serializados antes de bnccObservations existir.
   @ApiPropertyOptional({
     type: [String],
     format: 'uuid',
@@ -46,7 +43,6 @@ export class CreatePedagogicalRecordBatchDto {
   @IsUUID('4', { each: true })
   bnccCompetencyIds?: string[];
 
-  // Formato atual: competência + nível de desenvolvimento observado.
   @ApiPropertyOptional({ type: [BnccObservationDto] })
   @IsOptional()
   @IsArray()

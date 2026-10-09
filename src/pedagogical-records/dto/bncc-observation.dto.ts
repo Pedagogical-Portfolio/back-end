@@ -9,9 +9,6 @@ export const DEVELOPMENT_LEVELS = [
 
 export type DevelopmentLevel = (typeof DEVELOPMENT_LEVELS)[number];
 
-// Competência observada em um registro, com o nível em que foi observada.
-// Substitui o antigo `bnccCompetencyIds` (que continua aceito para não
-// invalidar lotes já enfileirados offline antes desta mudança).
 export class BnccObservationDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

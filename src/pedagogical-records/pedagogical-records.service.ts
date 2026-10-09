@@ -51,12 +51,7 @@ export interface CompetencySummary {
 }
 
 export interface StudentReport {
-  // Resolvido pelo próprio backend — o Professor resolvia o nome via
-  // `/my-classrooms/students` (rota exclusiva do papel dele); isso quebrava
-  // assim que o Coordenador ganhou acesso de leitura a este mesmo relatório
-  // (seção "Núcleo pedagógico — Coordenador" do levantamento de
-  // funcionalidades). Devolver aqui elimina a dependência de uma segunda
-  // chamada específica de papel só para exibir o título da tela.
+  // Nome resolvido aqui: o Coordenador não acessa /my-classrooms/students.
   studentId: string;
   studentName: string;
   records: PedagogicalRecordWithObservations[];
@@ -87,10 +82,6 @@ export class PedagogicalRecordsService {
     private readonly transactionManager: TransactionManager,
   ) {}
 
-  // Visão de turma inteira: em vez de abrir aluno por aluno, mostra quantos
-  // estão em cada nível por Campo de Experiência. Reaproveita a verificação
-  // de vínculo turma-professor já feita por `findStudentsInMyClassroom`
-  // (404, não 403, se o professor não estiver atribuído a essa turma).
   async buildClassroomGrowthMap(
     schoolId: string,
     teacherId: string,
@@ -109,8 +100,7 @@ export class PedagogicalRecordsService {
       }),
       this.bnccCompetencyRepository.findAllExperienceFields(),
     ]);
-    // `findManyForMetrics` não garante ordem cronológica (é usada em
-    // outros contextos que não precisam dela) — `buildGrowthMap` exige.
+    // findManyForMetrics não garante ordem, e buildGrowthMap exige ordem cronológica.
     records.sort((a, b) => a.recordedAt.getTime() - b.recordedAt.getTime());
     const withObservations = await this.attachObservations(records);
 
@@ -133,8 +123,7 @@ export class PedagogicalRecordsService {
     teacherId: string,
     dto: CreatePedagogicalRecordBatchDto,
   ): Promise<PedagogicalRecord[]> {
-    // Aceita o formato atual (com nível) e o legado (só ids), normalizando
-    // para um só — a fila offline pode conter lotes no formato antigo.
+    // Aceita o formato atual e o legado (fila offline antiga).
     const observations = dto.bnccObservations?.length
       ? dto.bnccObservations.map((observation) => ({
           competencyId: observation.competencyId,
@@ -151,8 +140,7 @@ export class PedagogicalRecordsService {
       );
     }
 
-    // O professor só pode registrar para alunos de turmas às quais está
-    // vinculado (seção 2.1) — não qualquer aluno da escola.
+    // Só alunos das turmas do professor, não qualquer aluno da escola.
     const accessibleStudentIds = new Set(
       await this.myClassroomsService.listAccessibleStudentIds(
         schoolId,
@@ -187,10 +175,7 @@ export class PedagogicalRecordsService {
       dto.items.map((item) => item.studentId),
     );
 
-    // Transação atômica: um registro avaliativo sem seus vínculos BNCC
-    // (por falha no meio do caminho) é pior que nenhum registro — fica sem
-    // Campo de Experiência associado e nenhum código de erro sinaliza isso
-    // depois.
+    // Atômico: registro avaliativo sem vínculo BNCC é pior que nenhum registro.
     const outcomes = await this.transactionManager.run(async (tx) => {
       const results = await Promise.all(
         dto.items.map((item) =>
@@ -208,9 +193,7 @@ export class PedagogicalRecordsService {
         ),
       );
 
-      // Only newly-inserted records need their BNCC links created — a
-      // deduped-by-offlineId retry already has them from the first attempt,
-      // and re-linking would violate the unique (record, competency) pair.
+      // Só os novos: um reenvio deduplicado já tem os vínculos (e o par é único).
       const newRecordIds = results
         .filter((outcome) => outcome.isNew)
         .map((outcome) => outcome.record.id);
@@ -245,8 +228,6 @@ export class PedagogicalRecordsService {
     return { ...result, data: await this.attachObservations(result.data) };
   }
 
-  // Anexa as competências observadas em uma única consulta para a página
-  // inteira — sem isso o cliente precisaria de um request por registro.
   async attachObservations(
     records: PedagogicalRecord[],
   ): Promise<PedagogicalRecordWithObservations[]> {
@@ -269,9 +250,6 @@ export class PedagogicalRecordsService {
     }));
   }
 
-  // Portfólio do aluno num período — os dados que o relatório imprimível
-  // consome. O Professor só alcança alunos das próprias turmas; o
-  // Coordenador, qualquer aluno da escola (seção 2.1).
   async buildStudentReport(
     schoolId: string,
     user: AuthenticatedUser,
@@ -304,8 +282,6 @@ export class PedagogicalRecordsService {
       );
     const withObservations = await this.attachObservations(records);
 
-    // Consolidado por competência: para cada uma, quantas vezes apareceu e
-    // qual o nível mais recente — é o que mostra progresso no relatório.
     const summary = new Map<string, CompetencySummary>();
     for (const record of withObservations) {
       for (const competency of record.competencies) {
@@ -318,8 +294,7 @@ export class PedagogicalRecordsService {
           latestLevel: null,
         };
         current.occurrences += 1;
-        // Registros vêm em ordem cronológica, então o último visto é o mais
-        // recente com nível informado.
+        // Registros em ordem cronológica: o último visto é o nível mais recente.
         if (competency.developmentLevel) {
           current.latestLevel = competency.developmentLevel;
         }
@@ -363,12 +338,7 @@ export class PedagogicalRecordsService {
     return { ...record, bnccCompetencyIds };
   }
 
-  // Histórico de edições de UM registro — reaproveita `findOneForUser` só
-  // pela verificação de posse (404, não 403, se o registro não pertencer
-  // ao usuário/escola), o dado em si não é usado. Estende o acesso de
-  // leitura de auditoria (seção 2.1 da tabela de RBAC, hoje exclusiva do
-  // Suporte) só para este recorte estreito — nunca o log completo, nunca
-  // fora do próprio registro já verificado.
+  // Reusa findOneForUser só pela checagem de posse (404); expõe só a auditoria deste registro.
   async findRecordHistory(
     schoolId: string,
     user: AuthenticatedUser,
@@ -431,11 +401,7 @@ export class PedagogicalRecordsService {
     );
   }
 
-  // Consentimento de imagem é bloqueante (CLAUDE.md, regra crítica): sem
-  // registro de consentimento do Responsável legal para um aluno, o
-  // backend nunca deixa mídia entrar num registro pedagógico desse aluno —
-  // validação de verdade, não só uma checagem de tela que o cliente
-  // poderia pular.
+  // Consentimento de imagem é bloqueante no backend, não só na tela.
   private async assertImageConsent(
     schoolId: string,
     mediaUrl: string | null | undefined,
@@ -461,7 +427,6 @@ export class PedagogicalRecordsService {
     }
   }
 
-  // Editar/excluir só o próprio registro (seção 2.1).
   private async findOwnRecordOrThrow(
     schoolId: string,
     teacherId: string,

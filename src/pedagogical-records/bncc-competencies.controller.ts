@@ -5,8 +5,6 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { BnccCompetencyRepository } from '../database/repositories/bnccCompetency.repository';
 
-// Catálogo global de leitura — usado pelo frontend para popular o seletor
-// de Campos de Experiência ao registrar uma observação avaliativa.
 @ApiTags('BNCC Competencies')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

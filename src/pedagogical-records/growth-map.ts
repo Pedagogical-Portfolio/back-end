@@ -23,15 +23,7 @@ export interface GrowthMap {
   updatedAt: Date | null;
 }
 
-// Consolida observações de BNCC por Campo de Experiência ao longo do tempo.
-// `currentLevel` é o nível mais alto já demonstrado no campo — uma conquista
-// não "regride" na visão consolidada só porque uma observação pontual
-// seguinte registrou um nível mais baixo (variação normal de uma única
-// observação, não perda de desenvolvimento). O histórico real e completo
-// continua disponível em `timeline` para quem quiser conferir.
-//
-// `records` precisa vir em ordem cronológica (mesma ordem que
-// `findAllForStudentInPeriod` já devolve) — a função não reordena.
+// currentLevel é o maior nível já demonstrado (não regride); `records` precisa vir em ordem cronológica.
 export function buildGrowthMap(
   records: { recordedAt: Date; competencies: ObservedCompetency[] }[],
 ): GrowthMap {
@@ -76,8 +68,7 @@ export interface AggregatedGrowthMapField {
   exploring: number;
   developing: number;
   consolidated: number;
-  // Aluno sem nenhuma observação avaliativa neste Campo de Experiência
-  // ainda — diferente de "exploring", que já é um nível observado.
+  // Sem observação avaliativa no campo — diferente de "exploring", que já é nível observado.
   notObserved: number;
 }
 
@@ -86,12 +77,7 @@ export interface AggregatedGrowthMap {
   fields: AggregatedGrowthMapField[];
 }
 
-// Visão de turma inteira do mapa de crescimento: para cada Campo de
-// Experiência, quantos alunos estão em cada nível — em vez de abrir aluno
-// por aluno pra descobrir onde a turma toda precisa de mais atenção.
-// `allExperienceFields` vem do catálogo BNCC completo (não só dos campos
-// já observados), pra um campo sem nenhuma observação na turma aparecer
-// como 100% "notObserved" em vez de simplesmente não existir na resposta.
+// Campos vêm do catálogo completo: campo sem observação aparece como 100% notObserved.
 export function aggregateGrowthMaps(
   studentGrowthMaps: GrowthMap[],
   allExperienceFields: string[],

@@ -23,8 +23,6 @@ import { CreatePedagogicalRecordBatchDto } from './dto/create-pedagogical-record
 import { UpdatePedagogicalRecordDto } from './dto/update-pedagogical-record.dto';
 import { StudentReportQueryDto } from './dto/student-report-query.dto';
 
-// Só o Professor cria/edita/exclui registros; Coordenador tem leitura
-// irrestrita na própria escola, sem escrita (seção 2.1).
 @ApiTags('Pedagogical Records')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -65,7 +63,7 @@ export class PedagogicalRecordsController {
     return this.pedagogicalRecordsService.findAllForUser(schoolId, user, query);
   }
 
-  // Antes da rota dinâmica para 'student' não virar um :id.
+  // Antes da rota dinâmica para 'student' não virar :id.
   @ApiOperation({
     summary: 'Monta o relatório consolidado de um aluno em um período',
   })
@@ -86,7 +84,7 @@ export class PedagogicalRecordsController {
     );
   }
 
-  // Antes da rota dinâmica ':id' pelo mesmo motivo do 'student/...' acima.
+  // Antes da rota dinâmica ':id'.
   @ApiOperation({
     summary:
       'Monta o mapa de crescimento agregado (BNCC) de uma turma do professor',
