@@ -54,11 +54,17 @@ describe('Retroactive attendance (e2e)', () => {
       .expect(201);
     token = (login.body as DataBody<{ accessToken: string }>).data.accessToken;
 
-    const myClassrooms = await request(app.getHttpServer())
-      .get('/my-classrooms')
-      .set('Authorization', `Bearer ${token}`)
-      .expect(200);
-    classroomId = (myClassrooms.body as DataBody<{ id: string }[]>).data[0].id;
+    // Outras suítes deixam turmas de anos futuros com este professor: usa a do ano letivo em andamento.
+    const [current] = await client<{ id: string }[]>`
+      select c.id from classrooms c
+      join teacher_assignments ta on ta.classroom_id = c.id and ta.status = 'active'
+      join users u on u.id = ta.teacher_id
+      join academic_years ay on ay.id = c.academic_year_id
+      where u.email = ${SEEDED_TEACHER_EMAIL}
+        and ay.start_date <= now() and ay.end_date >= now()
+      limit 1
+    `;
+    classroomId = current.id;
 
     const [context] = await client<
       {
