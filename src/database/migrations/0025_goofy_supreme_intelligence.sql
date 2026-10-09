@@ -1,0 +1,1 @@
+DROP TABLE "classroom_non_school_days" CASCADE;

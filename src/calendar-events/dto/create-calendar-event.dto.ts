@@ -17,6 +17,19 @@ export const CALENDAR_EVENT_CATEGORIES = [
   'school_party',
   'meeting',
   'important_date',
+  // Calendário letivo da escola (seção 2.2 do pedido de Calendário) — só
+  // Coordenador cria/edita estas 7, sempre com audienceScope 'school' (ver
+  // CalendarEventsService.assertSchoolCalendarCategoryRules). "Início/
+  // Término do ano letivo" não entram aqui de propósito: já existem via
+  // sourceType 'academicYearStart'/'academicYearEnd' (AcademicYearsService)
+  // — repetir como categoria manual duplicaria o dado.
+  'school_break',
+  'national_holiday',
+  'municipal_holiday',
+  'recess',
+  'extra_school_day',
+  'makeup_exam_period',
+  'special_event',
 ] as const;
 export type CalendarEventCategory = (typeof CALENDAR_EVENT_CATEGORIES)[number];
 

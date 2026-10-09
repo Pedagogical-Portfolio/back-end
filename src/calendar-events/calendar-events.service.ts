@@ -18,6 +18,7 @@ import { resolveClassroomNameMap } from '../common/utils/resolve-classroom-names
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { CreateCalendarEventDto } from './dto/create-calendar-event.dto';
 import { UpdateCalendarEventDto } from './dto/update-calendar-event.dto';
+import { isSchoolCalendarExceptionCategory } from './school-calendar-categories.const';
 
 export interface CalendarEventWithClassrooms extends CalendarEvent {
   classroomIds: string[];
@@ -94,6 +95,28 @@ export class CalendarEventsService {
     const ownClassroomIds = await this.teacherClassroomIds(schoolId, teacherId);
     if (classroomIds.some((id) => !ownClassroomIds.has(id))) {
       throw new ForbiddenException('Selecione só turmas que você leciona.');
+    }
+  }
+
+  // Calendário letivo (feriado/recesso/etc., seção 2.2 do pedido de
+  // Calendário) é sempre escola inteira e só Coordenador mexe nele — nem
+  // Diretor, nem Professor, diferente das outras 4 categorias "sociais" que
+  // os três (e o Professor, só em "important_date") já podiam criar.
+  private assertSchoolCalendarCategoryRules(
+    user: AuthenticatedUser,
+    category: string,
+    audienceScope: string,
+  ): void {
+    if (!isSchoolCalendarExceptionCategory(category)) return;
+    if (user.role !== 'coordinator') {
+      throw new ForbiddenException(
+        'Só o Coordenador cria ou edita eventos do calendário letivo da escola.',
+      );
+    }
+    if (audienceScope !== 'school') {
+      throw new BadRequestException(
+        'Eventos do calendário letivo são sempre para a escola toda, nunca restritos a turmas.',
+      );
     }
   }
 
@@ -185,6 +208,11 @@ export class CalendarEventsService {
       new Date(dto.endDate),
       { allowEqual: true },
       'A data final não pode ser antes da data inicial.',
+    );
+    this.assertSchoolCalendarCategoryRules(
+      user,
+      dto.category,
+      dto.audienceScope,
     );
 
     let classroomIds: string[] = [];
@@ -300,6 +328,11 @@ export class CalendarEventsService {
     this.assertCanModify(user, existing);
 
     const audienceScope = dto.audienceScope ?? existing.audienceScope;
+    this.assertSchoolCalendarCategoryRules(
+      user,
+      dto.category ?? existing.category,
+      audienceScope,
+    );
 
     if (user.role === 'teacher') {
       if (
@@ -402,6 +435,11 @@ export class CalendarEventsService {
     );
     this.assertNotSystemGenerated(existing);
     this.assertCanModify(user, existing);
+    this.assertSchoolCalendarCategoryRules(
+      user,
+      existing.category,
+      existing.audienceScope,
+    );
 
     return assertFound(
       await this.calendarEventRepository.toggleStatus(id, status),

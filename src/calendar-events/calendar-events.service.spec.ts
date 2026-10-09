@@ -208,6 +208,62 @@ describe('CalendarEventsService.create', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('lets the coordinator create a school-calendar category for the whole school', async () => {
+    const { service, calendarEventRepository } = buildService({
+      calendarEventRepository: {
+        createInSchool: jest.fn().mockResolvedValue({ id: 'event-1' }),
+      },
+    });
+
+    await service.create(SCHOOL_ID, coordinator, {
+      title: 'Feriado nacional',
+      category: 'national_holiday',
+      startDate: '2026-09-07',
+      endDate: '2026-09-07',
+      audienceScope: 'school',
+    });
+
+    expect(calendarEventRepository.createInSchool).toHaveBeenCalledWith(
+      SCHOOL_ID,
+      expect.objectContaining({ category: 'national_holiday' }),
+    );
+  });
+
+  it('rejects a principal creating a school-calendar category', async () => {
+    const { service } = buildService();
+    const principal: AuthenticatedUser = {
+      userId: 'principal-1',
+      role: 'principal',
+      schoolId: SCHOOL_ID,
+      mustChangePassword: false,
+    };
+
+    await expect(
+      service.create(SCHOOL_ID, principal, {
+        title: 'Recesso',
+        category: 'recess',
+        startDate: '2026-07-10',
+        endDate: '2026-07-20',
+        audienceScope: 'school',
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rejects a school-calendar category restricted to specific classrooms', async () => {
+    const { service } = buildService();
+
+    await expect(
+      service.create(SCHOOL_ID, coordinator, {
+        title: 'Sábado letivo',
+        category: 'extra_school_day',
+        startDate: '2026-08-15',
+        endDate: '2026-08-15',
+        audienceScope: 'classrooms',
+        classroomIds: ['classroom-1'],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('rejects a classroom id that does not exist in the school', async () => {
     const { service } = buildService({
       classroomRepository: {
@@ -352,6 +408,35 @@ describe('CalendarEventsService.update / toggleStatus', () => {
     });
 
     expect(calendarEventRepository.updateInSchool).toHaveBeenCalled();
+  });
+
+  it('blocks a principal editing a school-calendar event even though principal can edit social events', async () => {
+    const { service } = buildService({
+      calendarEventRepository: {
+        findByIdInSchool: jest.fn().mockResolvedValue({
+          id: 'event-1',
+          sourceType: 'manual',
+          createdById: 'coordinator-1',
+          category: 'national_holiday',
+          audienceScope: 'school',
+          startDate: new Date('2026-09-07'),
+          endDate: new Date('2026-09-07'),
+        }),
+      },
+    });
+    const principal: AuthenticatedUser = {
+      userId: 'principal-1',
+      role: 'principal',
+      schoolId: SCHOOL_ID,
+      mustChangePassword: false,
+    };
+
+    await expect(
+      service.update(SCHOOL_ID, principal, 'event-1', { title: 'Editado' }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      service.toggleStatus(SCHOOL_ID, principal, 'event-1', 'inactive'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('blocks deleting (toggling status of) a system-generated event', async () => {
