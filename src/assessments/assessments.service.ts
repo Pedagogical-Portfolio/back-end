@@ -39,9 +39,7 @@ export interface ClassroomAssessmentMatrix {
   termId: string;
   students: { id: string; name: string }[];
   fields: ExperienceFieldBlock[];
-  // Chave "studentId:actionId" -> situação. Mapa achatado de propósito: a
-  // grade da tela é indexada por par, e devolver uma matriz aninhada
-  // obrigaria o cliente a reconstruir o índice.
+  // Chave "studentId:actionId" -> situação.
   situations: Record<string, string>;
 }
 
@@ -76,9 +74,6 @@ function indexSituations(entries: AssessmentEntry[]): Record<string, string> {
   return map;
 }
 
-// Agrupa o catálogo (já ordenado por displayOrder global) em blocos
-// consecutivos por campo de experiência — é exatamente o layout do papel:
-// uma tabela por campo, na ordem oficial da BNCC.
 function groupByExperienceField(
   actions: AssessmentAction[],
 ): ExperienceFieldBlock[] {
@@ -113,9 +108,7 @@ export class AssessmentsService {
     private readonly academicYearRepository: AcademicYearRepository,
   ) {}
 
-  // O catálogo é da REDE, mas o cliente nunca informa networkId — ele é
-  // sempre derivado do schoolId do token, senão uma secretaria leria o
-  // instrumento de outra.
+  // networkId sempre derivado da escola do token, nunca informado pelo cliente.
   private async actionsForSchool(
     schoolId: string,
   ): Promise<AssessmentAction[]> {
@@ -132,8 +125,7 @@ export class AssessmentsService {
     classroomId: string,
   ): Promise<void> {
     if (user.role !== 'teacher') return;
-    // 404, não 403 — do ponto de vista deste professor a turma não existe
-    // (mesmo padrão do resto do sistema).
+    // 404, não 403: para este professor a turma não existe.
     assertFound(
       await this.teacherAssignmentRepository.findActiveForTeacherAndClassroom(
         schoolId,
@@ -144,11 +136,7 @@ export class AssessmentsService {
     );
   }
 
-  // Janela de data nova (não existia controle nenhum antes): a Etapa só
-  // aceita lançamento dentro do seu próprio período — abre e fecha sozinha
-  // conforme startDate/endDate (seção 3 do pedido de Calendário), nunca um
-  // controle manual à parte. Continua podendo VISUALIZAR uma etapa fechada
-  // (buildClassroomMatrix não chama isto) — só a escrita é bloqueada.
+  // A etapa só aceita lançamento dentro do próprio período; visualizar continua liberado.
   private assertTermIsOpen(term: AcademicTerm): void {
     const today = todayDateString();
     const startDate = term.startDate.toISOString().slice(0, 10);
@@ -165,8 +153,6 @@ export class AssessmentsService {
     }
   }
 
-  // Sem academicYearId informado, usa o ciclo vigente (ver
-  // AcademicYearRepository.findCurrent).
   private async resolveAcademicYearId(
     schoolId: string,
     academicYearId?: string,
@@ -189,9 +175,6 @@ export class AssessmentsService {
     );
   }
 
-  // Matriz de preenchimento: turma inteira × todas as ações, numa etapa.
-  // Uma chamada só monta a tela — sem isso o cliente faria N requisições
-  // (uma por aluno), o padrão N+1 que já derrubou o rate limit antes.
   async buildClassroomMatrix(
     schoolId: string,
     user: AuthenticatedUser,
@@ -253,9 +236,6 @@ export class AssessmentsService {
     );
     this.assertTermIsOpen(term);
 
-    // Só alunos matriculados NESTA turma podem ser avaliados por ela — sem
-    // isso um id de aluno de outra turma no corpo do request gravaria uma
-    // avaliação fora do alcance de quem enviou.
     const activeEnrollments =
       await this.enrollmentRepository.findActiveByClassroom(
         schoolId,
@@ -270,7 +250,6 @@ export class AssessmentsService {
       );
     }
 
-    // E só ações do catálogo da própria rede.
     const validActionIds = new Set(
       (await this.actionsForSchool(schoolId)).map((action) => action.id),
     );
@@ -280,10 +259,7 @@ export class AssessmentsService {
       );
     }
 
-    // Devolve as linhas gravadas (não um resumo): é isso que o
-    // AuditInterceptor precisa para montar um AuditLog por célula com o id
-    // real — sem isso ele caía no fallback 'unknown', que não é um uuid
-    // válido (mesmo padrão de PedagogicalRecordsService.createBatch).
+    // Devolve as linhas gravadas: o AuditInterceptor precisa do id de cada uma.
     return this.assessmentEntryRepository.upsertMany(
       dto.entries.map((entry) => ({
         schoolId,
@@ -297,8 +273,6 @@ export class AssessmentsService {
     );
   }
 
-  // Payload do relatório oficial de UM aluno: as três etapas lado a lado,
-  // já com a identidade institucional resolvida — o cliente só desenha.
   async buildStudentOfficialReport(
     schoolId: string,
     user: AuthenticatedUser,
@@ -350,9 +324,6 @@ export class AssessmentsService {
       'Ciclo letivo não encontrado',
     );
 
-    // Nome do(s) professor(es) da turma — o documento oficial identifica
-    // quem avaliou. Resolvido aqui para a tela não depender de uma segunda
-    // rota (o Coordenador não acessa as rotas de professor).
     let teacherNames: string[] = [];
     if (classroomId) {
       const assignments =
@@ -366,8 +337,6 @@ export class AssessmentsService {
       teacherNames = teachers.map((teacher) => teacher.name);
     }
 
-    // Indexado por ação+etapa: o relatório precisa, para cada ação, do
-    // valor de CADA uma das três colunas de etapa.
     const situations: Record<string, string> = {};
     for (const entry of entries) {
       situations[`${entry.actionId}:${entry.termId}`] = entry.situation;

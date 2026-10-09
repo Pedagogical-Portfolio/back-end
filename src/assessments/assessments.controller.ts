@@ -21,11 +21,7 @@ import { ListTermsQueryDto } from './dto/list-terms-query.dto';
 import { ClassroomMatrixQueryDto } from './dto/classroom-matrix-query.dto';
 import { StudentReportQueryDto } from './dto/student-report-query.dto';
 
-// Avaliação por Campo de Experiência (relatório oficial da secretaria).
-// Escrita é do Professor (é ele quem observa a criança); leitura inclui o
-// Coordenador, que acompanha e emite o documento. Diretor fica de fora:
-// mantém a fronteira de anonimização já documentada — ele nunca vê
-// avaliação individual de aluno.
+// Diretor fica de fora: nunca vê avaliação individual de aluno.
 @ApiTags('Assessments (BNCC)')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

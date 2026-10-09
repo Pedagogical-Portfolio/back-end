@@ -8,10 +8,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-// Legenda do documento oficial: C = Consolidado, PC = Parcialmente
-// Consolidado, NC = Não Consolidado. Célula VAZIA (etapa ainda não
-// avaliada) não é um código — é a ausência do lançamento, então não entra
-// nesta lista.
+// Célula vazia (etapa não avaliada) é ausência de lançamento, não um código.
 export const ASSESSMENT_SITUATIONS = ['C', 'PC', 'NC'] as const;
 export type AssessmentSituation = (typeof ASSESSMENT_SITUATIONS)[number];
 
@@ -36,10 +33,6 @@ export class AssessmentEntryItemDto {
   situation: AssessmentSituation;
 }
 
-// A etapa vem uma vez só, fora dos itens: um salvamento é sempre "esta
-// etapa, estas células" — o professor nunca lança duas etapas no mesmo
-// gesto, e repetir termId por item abriria espaço para um lote
-// inconsistente.
 export class SaveAssessmentEntriesDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

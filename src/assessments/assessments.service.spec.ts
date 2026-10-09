@@ -18,8 +18,6 @@ const CLASSROOM_ID = 'classroom-1';
 const TERM_ID = 'term-1';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-// Janela aberta por padrão (±1 ano a partir de agora) — os testes de
-// saveEntries que não são sobre a janela em si não precisam pensar em data.
 const OPEN_TERM = {
   id: TERM_ID,
   ordinal: 1,
@@ -45,8 +43,6 @@ function coordinator(): AuthenticatedUser {
   };
 }
 
-// Catálogo em ordem global, com dois campos consecutivos — é o que o
-// agrupamento por bloco precisa exercitar.
 const ACTIONS = [
   {
     id: 'a1',
@@ -176,8 +172,6 @@ function buildService(
 }
 
 describe('AssessmentsService.buildClassroomMatrix', () => {
-  // O documento agrupa as ações em blocos consecutivos por campo — nunca
-  // em ordem alfabética de campo.
   it('groups actions into consecutive experience-field blocks, preserving catalog order', async () => {
     const { service } = buildService();
 
@@ -303,9 +297,6 @@ describe('AssessmentsService.saveEntries', () => {
       },
     );
 
-    // Devolve as linhas gravadas (não um resumo) — é o que o
-    // AuditInterceptor precisa pra montar o AuditLog com o id real de cada
-    // célula, em vez do fallback 'unknown' que quebra contra uuid NOT NULL.
     expect(result).toHaveLength(1);
     expect(assessmentEntryRepository.upsertMany).toHaveBeenCalledWith([
       expect.objectContaining({
@@ -321,8 +312,6 @@ describe('AssessmentsService.saveEntries', () => {
 });
 
 describe('AssessmentsService.buildStudentOfficialReport', () => {
-  // O Professor não alcança GET /academic-years (coordinator-only), então o
-  // backend precisa resolver o ciclo vigente sozinho.
   it('falls back to the active academic year when none is informed', async () => {
     const { service, academicYearRepository } = buildService();
 
@@ -359,7 +348,6 @@ describe('AssessmentsService.buildStudentOfficialReport', () => {
     );
 
     expect(report.situations[`a1:${TERM_ID}`]).toBe('C');
-    // Célula não lançada continua ausente — nunca vira um código.
     expect(report.situations[`a2:${TERM_ID}`]).toBeUndefined();
   });
 });
