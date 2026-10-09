@@ -10,8 +10,6 @@ describe('cellDateOnly', () => {
   });
 
   it('accepts Brazilian text (DD/MM/AAAA), never swapping day and month', () => {
-    // 8 de junho — se fosse interpretado como mês/dia americano viraria
-    // 6 de agosto, o bug real que gerou etapas fora de ordem.
     expect(cellDateOnly('08/06/2026')).toBe('2026-06-08');
   });
 

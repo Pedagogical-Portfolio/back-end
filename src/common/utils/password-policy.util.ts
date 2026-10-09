@@ -5,11 +5,7 @@ import {
   type ValidatorConstraintInterface,
 } from 'class-validator';
 
-// Único lugar onde as 4 regras de senha existem de verdade — tanto a
-// validação (DTO de trocar senha) quanto a geração de senha temporária
-// (Suporte criando um Coordenador) partem daqui, pra nunca divergir uma da
-// outra (ex.: gerar uma senha temporária que a própria política rejeitaria
-// no primeiro login).
+// Única fonte das regras de senha: a validação e a senha temporária partem daqui.
 export const PASSWORD_MIN_LENGTH = 8;
 
 export const PASSWORD_POLICY_RULES: {
@@ -54,9 +50,6 @@ class IsStrongPasswordConstraint implements ValidatorConstraintInterface {
   }
 }
 
-// Decorator de DTO — mantém a checagem de política de senha num só lugar
-// (a classe acima), em vez de um @Matches(regex) reescrevendo a mesma
-// regra numa segunda forma dentro de cada DTO que recebe uma senha nova.
 export function IsStrongPassword(validationOptions?: ValidationOptions) {
   return function (object: object, propertyName: string) {
     registerDecorator({
@@ -69,10 +62,7 @@ export function IsStrongPassword(validationOptions?: ValidationOptions) {
   };
 }
 
-// Nome ou telefone mais curtos que o normal não podem travar a geração —
-// completa repetindo ciclicamente as letras/dígitos disponíveis em vez de
-// falhar. 'Usr' é o único caso sem nenhuma letra aproveitável (ex.: primeiro
-// nome todo numérico/símbolos).
+// Nome ou telefone curtos não travam a geração: completa repetindo; 'Usr' quando não há letra.
 function cyclicPad(letters: string, length: number): string {
   if (letters.length === 0) return 'Usr'.slice(0, length);
   let result = '';
@@ -80,12 +70,7 @@ function cyclicPad(letters: string, length: number): string {
   return result;
 }
 
-// Senha temporária isenta de isPasswordPolicyCompliant() por decisão
-// explícita — essa política rege só a senha escolhida pela própria pessoa em
-// PATCH /auth/change-password. Regra: 3 primeiras letras do primeiro nome
-// (maiúscula inicial) + 3 últimos dígitos do telefone cadastrado — não é
-// aleatória: quem cria a conta já sabe/consegue reconstruir a senha na hora
-// de repassar pro usuário.
+// Isenta da política forte: 3 primeiras letras do nome + 3 últimos dígitos do telefone, para quem cria repassar.
 export function generateTemporaryPassword(name: string, phone: string): string {
   const firstToken = name.trim().split(/\s+/)[0] ?? '';
   const letters = firstToken.replace(/[^\p{L}]/gu, '');

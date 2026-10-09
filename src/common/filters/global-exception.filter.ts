@@ -39,11 +39,7 @@ interface AuthenticatedRequest extends Request {
   user?: { userId: string };
 }
 
-// Single error contract for the whole API (seção 9.5). Every unhandled
-// exception also becomes an ErrorLog entry when it's a real application
-// error (5xx) — expected 4xx responses (validation, auth) are reported to
-// the client but are not "erros de aplicação" (seção 2.8.2) and are not
-// logged.
+// Só erros 5xx viram ErrorLog; 4xx esperados não são erro de aplicação.
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(GlobalExceptionFilter.name);
@@ -77,10 +73,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       }
     }
 
-    // MAINTENANCE_MODE é bloqueio intencional (MaintenanceGuard), não um
-    // erro de aplicação — sem esta exceção, toda requisição bloqueada
-    // durante a janela de manutenção inteira viraria uma entrada em
-    // ErrorLog, poluindo o log de verdade.
+    // Bloqueio intencional de manutenção não é erro de aplicação.
     if (status >= 500 && code !== 'MAINTENANCE_MODE') {
       const errorMessage =
         exception instanceof Error ? exception.message : 'Erro desconhecido';

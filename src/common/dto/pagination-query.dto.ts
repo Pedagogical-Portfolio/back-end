@@ -26,11 +26,7 @@ export class PaginationQueryDto {
   @Max(100)
   pageSize?: number;
 
-  // Chave lógica de ordenação (ex.: "name", "status") — cada endpoint
-  // aceita um conjunto diferente, validado no repositório (uma chave
-  // desconhecida é ignorada, não gera erro). Sem whitelist aqui de
-  // propósito: centralizar a lista por entidade duplicaria o mapa que já
-  // vive em `sortableColumns` de cada repositório.
+  // Chave desconhecida é ignorada; a whitelist vive em sortableColumns de cada repositório.
   @ApiPropertyOptional({
     description: 'Chave de ordenação aceita pelo endpoint (ex.: "name")',
   })

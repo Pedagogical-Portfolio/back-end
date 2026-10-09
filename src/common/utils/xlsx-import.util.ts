@@ -1,11 +1,4 @@
-// Compartilhado entre todo fluxo de importação por planilha (Alunos,
-// Calendário escolar, ...) — ler/sanitizar célula e o formato de erro de
-// linha são sempre os mesmos, independente do que está sendo importado.
-
-// Erro de linha no formato do contrato de erro do projeto
-// (`details: [{ field, issue }]`) — em vez de um canal paralelo que o
-// exception filter global descartaria. `field` carrega a linha COMO A
-// PESSOA VÊ no Excel (1-based, contando o cabeçalho).
+// `field` é a linha como a pessoa vê no Excel (1-based, contando o cabeçalho).
 export interface ImportRowError {
   field: string;
   issue: string;
@@ -15,18 +8,12 @@ export function rowError(row: number, issue: string): ImportRowError {
   return { field: `Linha ${row}`, issue };
 }
 
-// Uma célula que começa com =, +, - ou @ é interpretada como fórmula ao
-// reabrir o arquivo noutro Excel (CSV/formula injection). O dado vem de
-// terceiros (planilha enviada por upload), nunca fórmula — neutraliza-se o
-// prefixo antes de gravar.
+// Neutraliza =, +, - e @ no início (formula injection ao reabrir no Excel).
 export function sanitizeCell(value: string): string {
   const trimmed = value.trim();
   return /^[=+\-@]/.test(trimmed) ? `'${trimmed}` : trimmed;
 }
 
-// Só string/number/boolean têm uma stringificação confiável — qualquer
-// outra coisa (objeto aninhado inesperado) vira '' em vez de arriscar
-// "[object Object]" silencioso num dado que vai pra validação/gravação.
 function primitiveToText(value: unknown): string {
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'boolean') {
@@ -55,16 +42,7 @@ export function cellText(value: unknown): string {
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const BR_DATE_PATTERN = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
 
-// Uma célula de data pode voltar de três formas, nunca só uma: (1) um
-// Date de verdade (Excel/Sheets detectou e formatou a célula como data —
-// o valor numérico (serial) já é correto nesse caso, não depende de
-// locale); (2) texto ISO "AAAA-MM-DD"; (3) texto brasileiro "DD/MM/AAAA"
-// — o formato instruído nos modelos de importação, cuja coluna é travada
-// como Texto (numFmt '@') exatamente pra impedir que o Excel/Sheets do
-// usuário "auto-detecte" o que foi digitado e reinterprete como
-// mês/dia americano (ex.: "08/06" virando 6 de agosto em vez de 8 de
-// junho) — foi isso que gerou datas de Etapa fora de ordem/fora do ciclo
-// letivo num caso real. Sempre devolve "AAAA-MM-DD" (ou null).
+// Aceita Date, ISO e DD/MM/AAAA; a coluna do modelo é Texto para o Excel não reinterpretar como mês/dia.
 export function cellDateOnly(value: unknown): string | null {
   if (value instanceof Date) {
     return value.toISOString().slice(0, 10);

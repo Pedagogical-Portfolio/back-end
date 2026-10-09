@@ -22,10 +22,6 @@ function isEnvelope(value: unknown): value is Envelope {
   );
 }
 
-// Standardizes every successful response as { data, meta } (seção 8.2/9.5).
-// Handlers that already return a shaped result (e.g. DrizzleRepository's
-// paginated { data, meta }) pass through untouched instead of being
-// double-wrapped.
 @Injectable()
 export class ResponseEnvelopeInterceptor implements NestInterceptor {
   intercept(
@@ -34,10 +30,7 @@ export class ResponseEnvelopeInterceptor implements NestInterceptor {
   ): Observable<Envelope | StreamableFile> {
     return next.handle().pipe(
       map((result: unknown) => {
-        // Nest's própria camada HTTP reconhece StreamableFile pelo tipo da
-        // instância para fazer streaming binário — embrulhar em {data,meta}
-        // esconderia isso do framework e corromperia a resposta (relatório
-        // baixado viraria um JSON serializado do stream, não o arquivo).
+        // StreamableFile passa direto: embrulhar quebraria o streaming binário do Nest.
         if (result instanceof StreamableFile) {
           return result;
         }

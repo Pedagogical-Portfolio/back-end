@@ -20,12 +20,6 @@ export interface CreatedStaffAccount {
   temporaryPassword: string;
 }
 
-// Núcleo comum a Coordenador/Professor/Suporte (seção 9.2): confere e-mail
-// livre, gera a senha temporária a partir de nome+telefone, faz o hash e
-// cria a conta já marcada mustChangePassword. Cada service chamador só soma
-// por cima o que é específico dele (Coordenador confere se a escola
-// existe; Professor nem precisa, a escola é implícita via
-// CurrentSchoolId()).
 export async function createStaffAccount(
   userRepository: UserRepository,
   input: CreateStaffAccountInput,

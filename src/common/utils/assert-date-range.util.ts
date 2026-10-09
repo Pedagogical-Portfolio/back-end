@@ -1,9 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-// Repetido em CalendarEventsService (início/fim podem ser o mesmo dia) e
-// ReportCyclesService (prazo precisa ser depois do início, nunca igual) —
-// mesma forma de checagem, regras de negócio diferentes por domínio, daí o
-// `allowEqual` explícito em vez de uma única semântica fixa.
+// allowEqual varia por domínio: evento pode durar um dia; prazo de relatório vem depois do início.
 export function assertDateRange(
   startDate: Date,
   endDate: Date,

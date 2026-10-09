@@ -22,10 +22,6 @@ function maintenanceException(message?: string | null): HttpException {
   );
 }
 
-// Guard global (registrado como APP_GUARD em AppModule) — roda em TODA
-// requisição, antes de qualquer guard por-controller e antes de qualquer
-// lógica de negócio (seção 1 do pedido: checagem central, não repetida
-// tela por tela).
 @Injectable()
 export class MaintenanceGuard implements CanActivate {
   constructor(
@@ -38,16 +34,10 @@ export class MaintenanceGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<Request>();
 
-    // /health nunca é bloqueado — existe especificamente pra manter o
-    // processo vivo no free tier (comentário em HealthController); fazer
-    // esse endpoint falhar durante manutenção derrubaria o próprio
-    // processo, o oposto do que se quer.
+    // /health nunca é bloqueado: mantém o processo vivo no plano gratuito.
     if (request.path === '/health') return true;
 
-    // MAINTENANCE_MODE (env var) — bloqueio incondicional, nem Suporte,
-    // nem login, verificado antes de qualquer leitura no banco. É o
-    // gatilho pros casos em que o próprio banco pode estar instável
-    // (seção 1.2 do pedido).
+    // Bloqueio incondicional, antes de qualquer leitura no banco.
     if (process.env.MAINTENANCE_MODE === 'true') {
       throw maintenanceException();
     }
@@ -55,21 +45,13 @@ export class MaintenanceGuard implements CanActivate {
     const settings = await this.systemSettingsService.getMaintenanceStatus();
     if (!settings.maintenanceModeActive) return true;
 
-    // A partir daqui a flag do banco está ativa (seção 1.1) — login/
-    // refresh sempre passam (@SkipMaintenanceCheck), senão o Suporte
-    // fica trancado pra fora e ninguém desativa a manutenção depois.
     const skip = this.reflector.getAllAndOverride<boolean>(
       SKIP_MAINTENANCE_CHECK_KEY,
       [context.getHandler(), context.getClass()],
     );
     if (skip) return true;
 
-    // Só Suporte atravessa — decodifica o JWT na mão porque este é um
-    // guard global, roda antes de qualquer guard por-controller
-    // (JwtAuthGuard incluído), então request.user ainda não existe aqui.
-    // Só decide "mostra a manutenção ou deixa passar": JwtAuthGuard/
-    // RolesGuard continuam sendo a autoridade real de autenticação/
-    // autorização de cada controller, sem nenhuma mudança neles.
+    // Decodifica o JWT na mão: guard global roda antes do JwtAuthGuard.
     const role = this.extractRole(request);
     if (role === 'support') return true;
 

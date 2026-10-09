@@ -14,15 +14,7 @@ import { runWithRequestTransaction } from '../../database/rls-context';
 import { SKIP_RLS_CONTEXT_KEY } from '../decorators/skip-rls-context.decorator';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user.type';
 
-// Toda requisição autenticada roda numa transação como o papel restrito
-// `app_rls` (sem BYPASSRLS), com quem é o usuário em `app.*` — as políticas
-// de RLS (migrations 0028+) leem isso. Assim o próprio banco impede uma
-// escola de ver dados de outra mesmo se uma consulta da aplicação esquecer
-// o filtro de escola. `SET LOCAL`/`set_config(..., true)` valem só dentro
-// da transação: nada vaza para a próxima requisição que pegar a mesma
-// conexão do pool (inclusive no pooler do Supabase em modo transação).
-// Registrado por último entre os interceptors globais (o mais interno): a
-// auditoria e o envelope rodam depois do commit, como dono das tabelas.
+// SET LOCAL ROLE app_rls + app.* na transação: o banco aplica o RLS e nada vaza para a próxima requisição do pool.
 @Injectable()
 export class RlsContextInterceptor implements NestInterceptor {
   constructor(

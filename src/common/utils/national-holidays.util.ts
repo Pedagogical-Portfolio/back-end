@@ -2,8 +2,7 @@ export interface NationalHoliday {
   date: string;
   name: string;
   category: 'national_holiday' | 'recess';
-  // Ponto facultativo (Carnaval, Corpus Christi): sugerido, mas vem
-  // desmarcado na revisão — cada escola decide se fecha.
+  // Ponto facultativo: sugerido, mas vem desmarcado na revisão.
   optional: boolean;
 }
 
@@ -15,11 +14,7 @@ function optionalDay(date: string, name: string): NationalHoliday {
   return { date, name, category: 'recess', optional: true };
 }
 
-// Lista FIXA, revisada manualmente (decisão do usuário: nada calculado
-// automaticamente). Todo ano: conferir as datas móveis (Carnaval, Sexta-feira
-// Santa, Corpus Christi) e acrescentar o ano seguinte aqui antes de dezembro.
-// Feriados nacionais de lei (Lei 662/1949, 6.802/1980, 14.759/2023) + pontos
-// facultativos federais mais comuns. "Dia de Eleição" não entra: não é feriado.
+// Lista fixa e revisada à mão (decisão do usuário): conferir as datas móveis e acrescentar o ano seguinte antes de dezembro.
 export const NATIONAL_HOLIDAYS_BY_YEAR: Record<number, NationalHoliday[]> = {
   2026: [
     holiday('2026-01-01', 'Confraternização Universal'),
@@ -59,10 +54,7 @@ export function availableNationalHolidayYears(): number[] {
     .sort((a, b) => a - b);
 }
 
-// Fonte única dos feriados sugeridos — usada pela aba "Feriados padrão", pelo
-// modelo de importação e pelo seed. Só sugere: o que vale para a escola é o
-// que vira Evento no calendário (editável/excluível). Ano não revisado ainda
-// devolve lista vazia.
+// Ano ainda não revisado devolve lista vazia.
 export function listNationalHolidays(year: number): NationalHoliday[] {
   return NATIONAL_HOLIDAYS_BY_YEAR[year] ?? [];
 }

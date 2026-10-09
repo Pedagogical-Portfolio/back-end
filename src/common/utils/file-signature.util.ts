@@ -1,9 +1,4 @@
-// O Content-Type de um upload multipart é escolhido pelo cliente — não
-// garante nada sobre o conteúdo real do arquivo. Sem checar a assinatura
-// (magic bytes), um arquivo HTML/SVG disfarçado de imagem passa pela
-// allowlist de mime type e pode acabar servido de volta como se fosse
-// mesmo seguro (ex.: logo institucional, respondido com `disposition:
-// inline` pra ser embutido no relatório).
+// O Content-Type é escolhido pelo cliente; os magic bytes barram HTML/SVG disfarçado de imagem.
 type SignatureCheck = (buffer: Buffer) => boolean;
 
 function bytesStartWith(buffer: Buffer, bytes: number[]): boolean {
@@ -11,9 +6,7 @@ function bytesStartWith(buffer: Buffer, bytes: number[]): boolean {
   return bytes.every((byte, index) => buffer[index] === byte);
 }
 
-// Contêineres (OOXML/OLE2) só confirmam "é mesmo um ZIP/OLE2" — não
-// distinguem xlsx de docx internamente. A allowlist de cada chamador (que
-// mime types são aceitos naquele endpoint) já decide o resto.
+// OOXML/OLE2 só confirmam o contêiner; a allowlist de cada chamador decide o resto.
 const SIGNATURE_CHECKS: Record<string, SignatureCheck> = {
   'image/png': (buffer) =>
     bytesStartWith(buffer, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -33,8 +26,7 @@ const SIGNATURE_CHECKS: Record<string, SignatureCheck> = {
     bytesStartWith(buffer, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
 };
 
-// Mime type sem checagem de assinatura cadastrada aqui é tratado como não
-// confiável (retorna false) — nunca aceito por omissão.
+// Mime type sem assinatura cadastrada é rejeitado, nunca aceito por omissão.
 export function matchesFileSignature(
   buffer: Buffer,
   mimeType: string,

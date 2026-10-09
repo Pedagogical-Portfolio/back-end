@@ -9,9 +9,6 @@ describe('password-policy.util', () => {
       expect(isPasswordPolicyCompliant('Abcdef1!')).toBe(true);
     });
 
-    // Uma falha isolada por vez — se uma regra for removida por engano no
-    // futuro, o teste específico dela quebra, não um teste genérico só
-    // "senha fraca rejeitada".
     it('rejects a password shorter than the minimum length', () => {
       expect(isPasswordPolicyCompliant('Ab1!xyz')).toBe(false);
     });
@@ -31,9 +28,6 @@ describe('password-policy.util', () => {
   });
 
   describe('generateTemporaryPassword', () => {
-    // Determinística por decisão explícita (não aleatória) — e isenta da
-    // política forte acima, que rege só a senha escolhida pela própria
-    // pessoa em PATCH /auth/change-password.
     it.each([
       ['exemplo exato do usuário', 'Kaiky Pires', '(11) 98765-3042', 'Kai042'],
       ['nome com um só token', 'Ana', '(21) 91234-5678', 'Ana678'],

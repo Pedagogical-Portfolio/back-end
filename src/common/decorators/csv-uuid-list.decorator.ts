@@ -3,11 +3,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsArray, IsOptional, IsUUID } from 'class-validator';
 
-// Um ou mais ids em CSV (`?classroomIds=a,b`) — query string não tem tipo
-// de lista nativo, então a conversão acontece aqui. Vazio/ausente = "todos"
-// (cada endpoint decide o que isso significa). Repetido em três DTOs de
-// métrica antes de virar decorator; ver list-child-records-query.dto.ts
-// para a versão original desse padrão.
+// Vazio/ausente = "todos" (cada endpoint decide o que isso significa).
 export function CsvUuidList(): PropertyDecorator {
   return applyDecorators(
     ApiPropertyOptional({

@@ -26,10 +26,6 @@ describe('assertAcceptedMimeType', () => {
     ).toThrow(BadRequestException);
   });
 
-  // O caso que importa de verdade: um cliente pode declarar qualquer
-  // Content-Type que quiser num upload multipart — sem checar os bytes
-  // reais, um arquivo HTML/script disfarçado de imagem passaria pela
-  // allowlist normalmente.
   it('rejects a file whose declared type is in the allowlist but whose real bytes do not match it', () => {
     const htmlDisguisedAsPng = Buffer.from('<script>alert(1)</script>');
 

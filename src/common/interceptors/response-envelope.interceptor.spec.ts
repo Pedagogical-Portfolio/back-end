@@ -32,10 +32,6 @@ describe('ResponseEnvelopeInterceptor', () => {
       });
   });
 
-  // StreamableFile não tem data/meta — sem este caso, isEnvelope() cai no
-  // else e embrulha o stream num objeto plano, escondendo-o da camada HTTP
-  // do Nest que faz o streaming binário (regressão real: só apareceu
-  // quando um endpoint passou a devolver arquivo, ver ReportSubmissions).
   it('passes a StreamableFile through untouched', (done) => {
     const file = new StreamableFile(Buffer.from('conteúdo'));
     interceptor.intercept(context, handlerFor(file)).subscribe((result) => {

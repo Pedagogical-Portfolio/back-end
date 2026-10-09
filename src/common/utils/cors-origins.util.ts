@@ -1,10 +1,6 @@
 const DEVELOPMENT_ORIGIN = 'http://localhost:5173';
 
-// CORS_ORIGIN aceita várias origens separadas por vírgula: em produção o
-// frontend responde no domínio de Production da Vercel E no de Preview
-// (homologação), e os dois precisam chamar a mesma API. Barra final é
-// removida porque o navegador nunca a manda no header Origin — com ela a
-// origem configurada nunca bateria.
+// Barra final removida: o navegador nunca a manda no header Origin.
 export function parseCorsOrigins(value: string | undefined): string[] {
   const origins = (value ?? '')
     .split(',')
