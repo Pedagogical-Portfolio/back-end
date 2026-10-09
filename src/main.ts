@@ -10,17 +10,10 @@ import { parseCorsOrigins } from './common/utils/cors-origins.util';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  // Headers de segurança padrão (X-Content-Type-Options, X-Frame-Options,
-  // Strict-Transport-Security, remove X-Powered-By, etc.) — nenhum estava
-  // presente antes. CSP fica desligada aqui de propósito: esta API nunca
-  // serve o HTML do SPA (isso é responsabilidade do host do frontend), só
-  // JSON e a UI do Swagger em dev — uma CSP genérica quebraria os scripts
-  // inline que o swagger-ui-dist usa pra montar a própria página.
+  // CSP desligada: a API só serve JSON e o Swagger em dev, cuja UI usa scripts inline.
   app.use(helmet({ contentSecurityPolicy: false }));
 
-  // Origens do frontend liberadas via env (12-factor) — o SPA roda em outro
-  // domínio/porta. Tokens vão no header Authorization, não em cookies, então
-  // não é necessário credentials.
+  // Tokens vão no header Authorization, não em cookies: sem credentials.
   app.enableCors({
     origin: parseCorsOrigins(process.env.CORS_ORIGIN),
   });
@@ -34,10 +27,7 @@ async function bootstrap() {
     }),
   );
 
-  // Contrato OpenAPI entre backend e frontend (padrão de backend do
-  // CLAUDE.md). Desligado em produção: não há motivo para anunciar
-  // publicamente a superfície da API de uma escola-piloto hospedada em
-  // camada gratuita, sem WAF na frente.
+  // Swagger desligado em produção: não expõe a superfície da API.
   if (process.env.NODE_ENV !== 'production') {
     const config = new DocumentBuilder()
       .setTitle('Portfólio Pedagógico API')

@@ -48,17 +48,10 @@ import { MaintenanceGuard } from './common/guards/maintenance.guard';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      // .env.<NODE_ENV> primeiro (ex.: .env.development, sem as variáveis
-      // do Supabase Storage — StorageService cai pro disco local sozinho
-      // quando elas não existem), .env depois como base/produção. dotenv
-      // nunca sobrescreve uma variável já carregada, então o arquivo mais
-      // específico sempre vence sem precisar duplicar tudo nele.
+      // .env.<NODE_ENV> vence .env: o dotenv nunca sobrescreve uma variável já carregada.
       envFilePath: [`.env.${process.env.NODE_ENV ?? 'development'}`, '.env'],
     }),
-    // Limite global generoso: uma única tela do SPA já dispara várias
-    // leituras (lista + lookups de apoio), e navegar entre telas somava
-    // rápido demais contra um teto baixo. A proteção que importa contra
-    // força bruta é a do /auth/login (5/60s, por decorator no controller).
+    // Limite global generoso; a proteção contra força bruta é a do /auth/login.
     ThrottlerModule.forRoot({
       throttlers: [{ ttl: 60_000, limit: 100 }],
     }),
@@ -100,17 +93,11 @@ import { MaintenanceGuard } from './common/guards/maintenance.guard';
   providers: [
     AppService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
-    // Guard global (seção 1 do pedido) — roda em toda requisição, antes de
-    // qualquer guard por-controller. Precisa vir depois de AuthModule (usa
-    // JwtService, que AuthModule exporta) e SystemSettingsModule no grafo
-    // de imports acima; a ordem deste array de providers não afeta isso,
-    // o Nest resolve pela árvore de módulos, não pela ordem de registro.
     { provide: APP_GUARD, useClass: MaintenanceGuard },
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
-    // Por último = mais interno: só o handler roda dentro da transação com
-    // RLS; auditoria e envelope rodam depois do commit (ver o interceptor).
+    // Por último = mais interno: só o handler roda na transação com RLS.
     { provide: APP_INTERCEPTOR, useClass: RlsContextInterceptor },
   ],
 })
