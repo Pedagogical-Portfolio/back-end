@@ -31,9 +31,7 @@ export class MyClassroomsController {
     );
   }
 
-  // Declarada antes da rota dinâmica para 'students' não ser lido como um
-  // classroomId. Devolve os alunos de todas as turmas do professor de uma
-  // vez — evita o N+1 de um request por turma no cliente.
+  // Declarada antes da rota dinâmica para 'students' não virar classroomId.
   @ApiOperation({ summary: 'Lista os alunos de todas as turmas do professor' })
   @Get('students')
   findAllMyStudents(

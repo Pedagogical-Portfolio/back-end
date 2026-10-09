@@ -15,10 +15,6 @@ import {
 } from '../database/repositories/drizzle.repository';
 import { assertFound } from '../common/utils/assert-found.util';
 
-// Implements the Professor row of seção 2.1: "Listagem e histórico apenas
-// dos alunos das turmas vigentes às quais está vinculado." A Professor
-// never gets the Coordinator's flat /classrooms or /students endpoints —
-// only this narrower, join-based view scoped to their own assignments.
 @Injectable()
 export class MyClassroomsService {
   constructor(
@@ -54,8 +50,6 @@ export class MyClassroomsService {
     teacherId: string,
     classroomId: string,
   ): Promise<Student[]> {
-    // Not "forbidden" — from this teacher's point of view, a classroom
-    // they're not assigned to might as well not exist (seção 2.1).
     assertFound(
       await this.teacherAssignmentRepository.findActiveForTeacherAndClassroom(
         schoolId,
@@ -76,9 +70,6 @@ export class MyClassroomsService {
     return this.studentRepository.findManyByIdsInSchool(schoolId, studentIds);
   }
 
-  // Todos os alunos das turmas ativas do professor, numa única chamada.
-  // Existe para o cliente não precisar disparar um request por turma só
-  // para resolver nomes de aluno (N+1 que estourava o rate limit).
   async listAccessibleStudents(
     schoolId: string,
     teacherId: string,
@@ -87,9 +78,6 @@ export class MyClassroomsService {
     return this.studentRepository.findManyByIdsInSchool(schoolId, studentIds);
   }
 
-  // Used by PedagogicalRecordsService to enforce that a teacher can only
-  // write records for students actually enrolled in one of their own
-  // active classrooms (seção 2.1) — not just any student in the school.
   async listAccessibleStudentIds(
     schoolId: string,
     teacherId: string,
