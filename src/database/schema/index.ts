@@ -25,3 +25,6 @@ export * from './academicTerm.schema';
 export * from './assessmentAction.schema';
 export * from './assessmentEntry.schema';
 export * from './systemSettings.schema';
+export * from './attendanceRecord.schema';
+export * from './classContent.schema';
+export * from './classContentHighlight.schema';
