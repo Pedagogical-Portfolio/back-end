@@ -23,8 +23,7 @@ export class CreateAnnouncementDto {
   @IsBoolean()
   requiresConfirmation?: boolean;
 
-  // Nulo = comunicado da escola toda. Professor é obrigado a preencher
-  // (validado no serviço) — só pode emitir para a própria turma (seção 2.5).
+  // Nulo = escola toda; Professor é obrigado a informar (validado no service).
   @ApiPropertyOptional({
     format: 'uuid',
     description:

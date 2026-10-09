@@ -20,8 +20,6 @@ import { AnnouncementsService } from './announcements.service';
 import { CreateAnnouncementDto } from './dto/create-announcement.dto';
 import { PreviewAnnouncementAudienceQueryDto } from './dto/preview-announcement-audience-query.dto';
 
-// Coordenador emite qualquer comunicado; Professor só para a própria
-// turma (seção 2.5). Visão do Responsável fica em /my-announcements.
 @ApiTags('Announcements')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -44,8 +42,7 @@ export class AnnouncementsController {
     return this.announcementsService.create(schoolId, user, dto);
   }
 
-  // Antes de ':id', senão 'preview-audience' seria capturado como um id de
-  // comunicado.
+  // Declarada antes de ':id' para não ser capturada como id.
   @ApiOperation({
     summary:
       'Prévia de quantos responsáveis serão notificados, antes de publicar',

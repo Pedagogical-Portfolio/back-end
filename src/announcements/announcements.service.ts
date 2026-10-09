@@ -24,8 +24,7 @@ export interface ReceiptGuardian {
 }
 
 export interface ReadReceiptPanel {
-  // Mantidos por compatibilidade: a tela de contagem já consome estes campos
-  // e o comprovante impresso precisa dos nomes, não dos ids.
+  // Mantidos para a tela de contagem e o comprovante impresso, que usam nomes.
   confirmedGuardianIds: string[];
   pendingGuardianIds: string[];
   confirmed: ReceiptGuardian[];
@@ -38,15 +37,10 @@ export interface ConfirmationProgress {
 }
 
 export type AnnouncementWithProgress = Announcement & {
-  // null quando o comunicado não exige confirmação — progresso não se
-  // aplica, não é "0 de 0".
+  // null quando o comunicado não exige confirmação.
   confirmationProgress: ConfirmationProgress | null;
 };
 
-// Lado Coordenador/Professor (seção 2.5/2.6). O lado Responsável tem seu
-// próprio serviço (MyAnnouncementsService) — a visibilidade dele não é
-// escopada por schoolId (seção 9.1), então misturar as duas semânticas
-// aqui confundiria o RBAC, como já decidido para MyClassroomsService.
 @Injectable()
 export class AnnouncementsService {
   constructor(
@@ -60,10 +54,6 @@ export class AnnouncementsService {
     private readonly userRepository: UserRepository,
   ) {}
 
-  // Compartilhado entre create() e previewAudience(): a mesma checagem de
-  // turma (existe na escola + Professor só a própria) decide quem pode
-  // publicar e quem a prévia deixa contar como alcance — sem isso, a
-  // prévia podia mostrar um número que o create() depois rejeitaria.
   private async assertClassroomAccessible(
     schoolId: string,
     user: AuthenticatedUser,
@@ -110,10 +100,6 @@ export class AnnouncementsService {
     });
   }
 
-  // Prévia de quantos responsáveis serão notificados, antes de publicar —
-  // sem isso, um comunicado "escola toda" só revelava o alcance depois de
-  // já enviado, sem como desfazer. Mesma checagem de acesso do create() e
-  // o mesmo cálculo de audiência do painel de confirmação de leitura.
   async previewAudience(
     schoolId: string,
     user: AuthenticatedUser,
@@ -155,16 +141,7 @@ export class AnnouncementsService {
           )
         : await this.findVisibleForTeacher(schoolId, user.userId, params);
 
-    // Só entram no cálculo os comunicados com confirmação obrigatória E cujo
-    // progresso o usuário já tem permissão de ver — o painel completo
-    // (seção 2.6) só é visível ao Coordenador ou ao próprio autor; a
-    // contagem aqui é só um número (não nome nenhum), mas ainda assim não
-    // deveria vazar pra um Professor olhando o comunicado de outro colega.
-    // Também limitado à página atual (não a listagem inteira): o mesmo
-    // cálculo de audiência do painel (por turma ou escola toda, resolvendo
-    // vínculo de responsável aluno a aluno) é caro pra rodar sem limite; na
-    // escala do piloto, um punhado de linhas por página é aceitável (mesmo
-    // padrão já usado em outras telas deste projeto).
+    // Só comunicados cujo progresso o usuário pode ver, e só na página atual (cálculo caro).
     const data = await Promise.all(
       result.data.map(async (announcement) => {
         const canSeeProgress =
@@ -246,7 +223,6 @@ export class AnnouncementsService {
     return announcement;
   }
 
-  // Só o Coordenador (e o autor) veem o painel (seção 2.6).
   async getReadReceiptPanel(
     schoolId: string,
     user: AuthenticatedUser,
@@ -315,10 +291,6 @@ export class AnnouncementsService {
       studentIds = allStudents.data.map((student) => student.id);
     }
 
-    // Em lote (uma consulta, não uma por aluno) — o mesmo método já existe
-    // para a taxa de confirmação por turma; usá-lo aqui evita N idas ao
-    // banco para uma escola com N alunos, o que ficava lento em "escola
-    // toda" com a rede em escala real.
     const links =
       await this.guardianLinkRepository.findActiveForStudentsInSchool(
         schoolId,
