@@ -12,9 +12,6 @@ import { assertFound } from '../common/utils/assert-found.util';
 import { CreateSchoolDto } from './dto/create-school.dto';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 
-// CRUD de Escola pelo Suporte (seção 2.1) — substitui o
-// SupportService.listSchools() mais estreito da fatia anterior (só um
-// seletor pro formulário de Coordenador); este é o superset.
 @Injectable()
 export class SchoolsService {
   constructor(
@@ -23,9 +20,7 @@ export class SchoolsService {
   ) {}
 
   async create(dto: CreateSchoolDto): Promise<School> {
-    // Fase-piloto: uma única Rede de Ensino já existe (seed) — anexa
-    // automaticamente, sem seletor de rede na UI. Criar uma segunda rede é
-    // outra feature, não implícita em "gerir escolas".
+    // Piloto: anexa à única rede existente, sem seletor na UI.
     const network = await this.educationNetworkRepository.findAny();
     if (!network) {
       throw new UnprocessableEntityException(

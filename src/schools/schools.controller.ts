@@ -18,8 +18,6 @@ import { ToggleStatusDto } from '../common/dto/toggle-status.dto';
 import { SchoolsService } from './schools.service';
 import { CreateSchoolDto } from './dto/create-school.dto';
 
-// Só o Suporte gerencia escolas (seção 2.1) — nível de gestão do sistema
-// como um todo, acima de Coordenador/Diretor.
 @ApiTags('Schools')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

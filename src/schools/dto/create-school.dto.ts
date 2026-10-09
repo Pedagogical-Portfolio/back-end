@@ -1,9 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsString, Matches } from 'class-validator';
 
-// Só formato (14 dígitos com pontuação) — dígito verificador de CNPJ é
-// escopo maior, não implícito em "gerir escolas" (ver plano, "Fora de
-// escopo").
+// Só formato: dígito verificador do CNPJ está fora de escopo.
 const CNPJ_REGEX = /^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$/;
 
 export class CreateSchoolDto {
