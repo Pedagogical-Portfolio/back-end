@@ -7,8 +7,6 @@ import { Audit } from '../common/decorators/audit.decorator';
 import { SystemSettingsService } from './system-settings.service';
 import { ToggleMaintenanceDto } from './dto/toggle-maintenance.dto';
 
-// Só o Suporte liga/desliga o modo de manutenção (seção 1.1 do pedido) —
-// nível de gestão do sistema como um todo.
 @ApiTags('SystemSettings')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

@@ -6,8 +6,7 @@ export class ToggleMaintenanceDto {
   @IsBoolean()
   active: boolean;
 
-  // Previsão de retorno, texto livre — só faz sentido ao ativar; ignorado
-  // (limpo) ao desativar, ver SystemSettingsService.toggleMaintenance.
+  // Só faz sentido ao ativar; limpo ao desativar.
   @ApiPropertyOptional({ maxLength: 280 })
   @IsOptional()
   @IsString()
