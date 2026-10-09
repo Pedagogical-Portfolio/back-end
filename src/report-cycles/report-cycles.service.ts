@@ -18,14 +18,6 @@ import { REPORT_SUBMISSION_TYPES } from '../report-submissions/report-submission
 
 const LOOKUP_SIZE = 100;
 
-// CicloRelatorio (Bloco 2). Gerado automaticamente a partir de cada Etapa
-// (seção 3 do pedido de Calendário) — ver syncFromTerms(), chamado por
-// AcademicYearsService sempre que as etapas de um ciclo letivo são criadas
-// ou editadas. Não existe mais criação manual independente: a geração já
-// dispara o fan-out de EntregaRelatorio (uma por Professor ativo com turma
-// vigente naquele ciclo letivo) dentro da mesma transação — um ciclo sem
-// entregas é pior que nenhum ciclo, porque parece que ninguém tem nada
-// pendente.
 @Injectable()
 export class ReportCyclesService {
   constructor(
@@ -38,11 +30,7 @@ export class ReportCyclesService {
     private readonly calendarEventsService: CalendarEventsService,
   ) {}
 
-  // Turmas com entrega de fato gerada para este ciclo — usado para
-  // sincronizar o evento de calendário do prazo. Vem das EntregaRelatorio já
-  // criadas, não de TeacherAssignment de novo: uma atribuição pode ter sido
-  // desativada depois da criação do ciclo, mas a entrega (e o prazo no
-  // calendário do professor) continua existindo.
+  // Turmas vêm das entregas já criadas, não das atribuições: uma atribuição desativada mantém o prazo.
   private async resolveCycleClassroomIds(
     schoolId: string,
     reportCycleId: string,
@@ -57,13 +45,7 @@ export class ReportCyclesService {
     ];
   }
 
-  // Cria/atualiza o evento "Prazo de relatório" vinculado a este ciclo —
-  // nunca pede a data de novo em outro lugar (seção "Integrações" do
-  // pedido de Calendário). Visível só para Professor: Responsável nunca
-  // pode ver prazo de entrega, é informação interna da equipe. Um dia só
-  // (o prazo), nunca a faixa início→prazo: o ciclo cobre a Etapa inteira e
-  // pintaria cada dia dela no Calendário — o início/término da Etapa já tem
-  // marcador próprio (AcademicYearsService#syncTermCalendarEvents).
+  // Prazo em um dia só e visível só para professores (informação interna da equipe).
   private syncCalendarEvent(
     schoolId: string,
     cycle: ReportCycle,
@@ -87,10 +69,6 @@ export class ReportCyclesService {
     });
   }
 
-  // Compartilhado entre syncFromTerms() e qualquer outro cálculo de
-  // fan-out: a mesma consulta decide quem recebe entrega sempre — nenhuma
-  // segunda implementação paralela, senão uma prévia/sincronização podia
-  // divergir de outra.
   private async resolveFanOut(schoolId: string, academicYearId: string) {
     const classrooms = await this.classroomRepository.findActiveByAcademicYear(
       schoolId,
@@ -105,12 +83,7 @@ export class ReportCyclesService {
     return { classrooms: classrooms.data, assignments };
   }
 
-  // Preenche só as combinações (professor, turma, bloco) que ainda não têm
-  // EntregaRelatorio neste ciclo — nunca duplica nem mexe nas que já
-  // existem. Chamado por dois gatilhos: syncFromTerms() (o primeiro sync de
-  // um ano letivo roda antes de qualquer turma existir, fan-out nasce vazio
-  // de propósito) e backfillForClassroomAssignment() logo abaixo (uma
-  // atribuição criada/reativada depois que o ciclo já existe).
+  // Só preenche as combinações (professor, turma, bloco) que faltam; nunca duplica.
   private async backfillMissingSubmissions(
     schoolId: string,
     reportCycleId: string,
@@ -147,13 +120,7 @@ export class ReportCyclesService {
     }
   }
 
-  // Chamado por TeacherAssignmentsService ao criar ou reativar um vínculo
-  // ativo — sem isso, a entrega desse professor só apareceria quando
-  // alguém reabrisse "Editar etapas" e salvasse de novo, um gatilho pouco
-  // óbvio. Só mexe em ciclo ABERTO (um ciclo fechado/cancelado é história,
-  // mesma regra de syncFromTerms) e só adiciona o que falta — nunca
-  // duplica uma entrega que o professor já tinha antes de ser
-  // desativado/reativado.
+  // Só ciclos ABERTOS (fechado/cancelado é história) e só o que falta.
   async backfillForClassroomAssignment(
     schoolId: string,
     academicYearId: string,
@@ -171,13 +138,7 @@ export class ReportCyclesService {
     }
   }
 
-  // Ponto único de geração — chamado por AcademicYearsService logo depois
-  // de criar ou atualizar as 3 Etapas de um ciclo letivo (seção 3 do pedido
-  // de Calendário: Relatórios usa as mesmas datas de Etapa como
-  // referência, nunca uma criação manual independente). Idempotente por
-  // (academicTermId): uma Etapa sem ciclo ainda ganha um (com fan-out de
-  // EntregaRelatorio); uma Etapa que já tem ciclo só tem data/título
-  // atualizados, nunca duplica nem refaz as entregas já existentes.
+  // Idempotente por academicTermId: Etapa sem ciclo ganha um; com ciclo, só atualiza data e título.
   async syncFromTerms(
     schoolId: string,
     terms: AcademicTerm[],
@@ -200,9 +161,7 @@ export class ReportCyclesService {
       );
 
       if (existing) {
-        // Um ciclo já encerrado/cancelado é história — editar a Etapa de
-        // origem depois não deveria reabri-lo nem reescrever suas datas
-        // (mesma regra que update() já aplica a uma edição manual).
+        // Ciclo encerrado/cancelado é história: não reabre nem reescreve datas.
         if (existing.status !== 'open') continue;
         const updated = await this.reportCycleRepository.updateInSchool(
           schoolId,
@@ -214,12 +173,7 @@ export class ReportCyclesService {
           },
         );
         if (updated) {
-          // Um ciclo é sincronizado pela primeira vez junto com o ano
-          // letivo, quando normalmente ainda não existe turma nenhuma —
-          // o fan-out original nasce vazio. Turmas/atribuições que
-          // aparecerem depois só ganham entrega quando a Etapa for
-          // sincronizada de novo (ex.: reabrir "Editar etapas" e salvar):
-          // preenche só o que falta, nunca duplica o que já existe.
+          // O primeiro sync roda antes de existir turma: completa as entregas que faltarem.
           await this.backfillMissingSubmissions(
             schoolId,
             updated.id,
@@ -249,9 +203,6 @@ export class ReportCyclesService {
             createdById: userId,
           });
 
-        // 3 linhas por vínculo (uma por bloco: Frequência/Avaliação/
-        // Conteúdo) — cada uma com seu próprio arquivo e status de revisão,
-        // nunca uma entrega única genérica por turma.
         await this.reportSubmissionRepository.withTransaction(tx).createMany(
           assignments.flatMap((assignment) =>
             REPORT_SUBMISSION_TYPES.map((type) => ({
@@ -326,10 +277,6 @@ export class ReportCyclesService {
     return updated;
   }
 
-  // Só título/descrição — nunca mais datas (ver UpdateReportCycleDto): a
-  // data só muda editando a Etapa de origem (AcademicYearDetailPage),
-  // nunca duas cópias editáveis que poderiam divergir. Só em ciclo aberto:
-  // um ciclo encerrado/cancelado já é história.
   async update(
     schoolId: string,
     id: string,

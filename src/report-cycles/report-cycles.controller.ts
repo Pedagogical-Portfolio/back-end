@@ -18,12 +18,7 @@ import { UpdateReportCycleDto } from './dto/update-report-cycle.dto';
 import { ListReportCyclesQueryDto } from './dto/list-report-cycles-query.dto';
 import { ToggleReportCycleStatusDto } from './dto/toggle-report-cycle-status.dto';
 
-// Ciclo de relatório é gerado automaticamente a partir de cada Etapa (ver
-// ReportCyclesService.syncFromTerms(), chamado por AcademicYearsService) —
-// não existe mais criação manual nem prévia de fan-out aqui; quem cria/edita
-// Etapa é o Coordenador, em /academic-years/:id/terms ou pela importação de
-// calendário. Diretor continua acompanhando/encerrando/cancelando; Pedagogo
-// e Coordenador só leitura.
+// Ciclos são gerados das Etapas (syncFromTerms); aqui só acompanhar, editar título e encerrar.
 @ApiTags('Report Cycles')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)

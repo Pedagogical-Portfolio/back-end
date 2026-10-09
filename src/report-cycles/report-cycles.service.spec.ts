@@ -109,9 +109,6 @@ describe('ReportCyclesService.syncFromTerms', () => {
     expect(reportCycleRepository.findByAcademicTermId).not.toHaveBeenCalled();
   });
 
-  // Mesmo fan-out que a criação manual já fazia (item 1 do pedido de
-  // ajustes: 3 blocos por vínculo, nunca um arquivo genérico por turma) —
-  // só muda o gatilho, que agora é a Etapa, não um formulário do Diretor.
   it('creates a cycle with 3 submissions per teacher-classroom assignment for a term with none yet', async () => {
     const { service, reportCycleRepository, reportSubmissionRepository } =
       buildService({
@@ -207,7 +204,6 @@ describe('ReportCyclesService.syncFromTerms', () => {
         classroomIds: ['classroom-1'],
         visibleToTeachers: true,
         visibleToGuardians: false,
-        // Um dia só, o prazo — nunca a Etapa inteira pintada no Calendário.
         startDate: TERM.endDate,
         endDate: TERM.endDate,
       }),
@@ -223,8 +219,6 @@ describe('ReportCyclesService.syncFromTerms', () => {
     );
   });
 
-  // Idempotente: a mesma Etapa não pode gerar um segundo ciclo (e um
-  // segundo lote de EntregaRelatorio) só porque a data foi reeditada.
   it('updates the dates and title of the existing cycle instead of creating a duplicate', async () => {
     const existingCycle = {
       id: 'cycle-1',
@@ -269,10 +263,6 @@ describe('ReportCyclesService.syncFromTerms', () => {
     );
   });
 
-  // O primeiro syncFromTerms de um ano letivo roda antes de qualquer turma
-  // existir — o fan-out nasce vazio, de propósito. Uma turma/atribuição
-  // criada depois só ganha entrega quando a Etapa for sincronizada de novo;
-  // isso não pode duplicar quem já tinha entrega.
   it('backfills submissions for assignments that did not exist on the first sync, without duplicating existing ones', async () => {
     const existingCycle = {
       id: 'cycle-1',
@@ -341,9 +331,6 @@ describe('ReportCyclesService.syncFromTerms', () => {
     ]);
   });
 
-  // Um ciclo já encerrado/cancelado é história — editar a Etapa de origem
-  // depois não deveria reabri-lo nem reescrever as datas (mesma regra que
-  // update() já aplica a uma edição manual).
   it('leaves a closed or canceled cycle untouched', async () => {
     const { service, reportCycleRepository } = buildService({
       reportCycleRepository: {
@@ -426,9 +413,6 @@ describe('ReportCyclesService.toggleStatus', () => {
 });
 
 describe('ReportCyclesService.update', () => {
-  // Um ciclo criado com título errado ou um erro de digitação não tinha
-  // nenhum jeito de ser corrigido — só dava para cancelar. Nunca mais
-  // startDate/dueDate aqui: a data só muda editando a Etapa de origem.
   it('updates title and description of an open cycle, and re-syncs its calendar event', async () => {
     const existing = {
       id: 'cycle-1',
@@ -510,9 +494,6 @@ describe('ReportCyclesService.update', () => {
 });
 
 describe('ReportCyclesService.backfillForClassroomAssignment', () => {
-  // Chamado por TeacherAssignmentsService ao criar/reativar um vínculo —
-  // fecha o gap de uma atribuição que aparece depois que o ciclo da Etapa
-  // já existe, sem precisar esperar alguém reabrir "Editar etapas".
   it('adds the missing submissions for this assignment in every open cycle of the academic year', async () => {
     const { service, reportSubmissionRepository, reportCycleRepository } =
       buildService({
