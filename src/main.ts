@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { requestIdMiddleware } from './common/middleware/request-id.middleware';
 import { validationExceptionFactory } from './common/validation-exception.factory';
+import { parseCorsOrigins } from './common/utils/cors-origins.util';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -17,11 +18,11 @@ async function bootstrap() {
   // inline que o swagger-ui-dist usa pra montar a própria página.
   app.use(helmet({ contentSecurityPolicy: false }));
 
-  // Origem do frontend liberada via env (12-factor) — o SPA roda em outra
-  // porta em desenvolvimento. Tokens vão no header Authorization, não em
-  // cookies, então não é necessário credentials.
+  // Origens do frontend liberadas via env (12-factor) — o SPA roda em outro
+  // domínio/porta. Tokens vão no header Authorization, não em cookies, então
+  // não é necessário credentials.
   app.enableCors({
-    origin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
+    origin: parseCorsOrigins(process.env.CORS_ORIGIN),
   });
 
   app.use(requestIdMiddleware);
