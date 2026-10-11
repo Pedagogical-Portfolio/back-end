@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -10,6 +9,7 @@ import {
 } from '../database/repositories/user.repository';
 import { TeacherAssignmentRepository } from '../database/repositories/teacherAssignment.repository';
 import { UpdateStaffDto } from './dto/update-staff.dto';
+import { updateAccountDetails } from '../common/utils/update-account-details.util';
 import { UpdateStaffRoleDto } from './dto/update-staff-role.dto';
 
 type StaffRole = 'teacher' | 'pedagogue' | 'principal';
@@ -66,23 +66,9 @@ export class StaffService {
     dto: UpdateStaffDto,
   ): Promise<PublicStaff> {
     await this.findStaffOrFail(schoolId, id);
-
-    if (dto.email) {
-      const emailOwner = await this.userRepository.findByEmail(dto.email);
-      if (emailOwner && emailOwner.id !== id) {
-        throw new ConflictException('Já existe um usuário com este e-mail');
-      }
-    }
-
-    const updated = await this.userRepository.update(id, {
-      ...(dto.name !== undefined ? { name: dto.name } : {}),
-      ...(dto.email !== undefined ? { email: dto.email } : {}),
-      ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
-    });
-    if (!updated) {
-      throw new NotFoundException('Usuário não encontrado');
-    }
-    return toPublicStaff(updated);
+    return toPublicStaff(
+      await updateAccountDetails(this.userRepository, id, dto),
+    );
   }
 
   async updateRole(
