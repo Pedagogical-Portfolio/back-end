@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { DrizzleRepository } from './drizzle.repository';
-import { assessmentEntries } from '../schema';
+import { academicTerms, assessmentEntries } from '../schema';
 import type { DrizzleDatabase } from '../database.types';
 import { DATABASE_CONNECTION } from '../database.constants';
 
@@ -38,6 +38,26 @@ export class AssessmentEntryRepository extends DrizzleRepository<
       .select()
       .from(assessmentEntries)
       .where(and(...conditions));
+  }
+
+  async existsForStudentInAcademicYear(
+    schoolId: string,
+    studentId: string,
+    academicYearId: string,
+  ): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: assessmentEntries.id })
+      .from(assessmentEntries)
+      .innerJoin(academicTerms, eq(academicTerms.id, assessmentEntries.termId))
+      .where(
+        and(
+          eq(assessmentEntries.schoolId, schoolId),
+          eq(assessmentEntries.studentId, studentId),
+          eq(academicTerms.academicYearId, academicYearId),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
   }
 
   // ON CONFLICT: reenviar a mesma célula atualiza; .returning() dá ao AuditInterceptor o id de cada linha.

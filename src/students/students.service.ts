@@ -6,7 +6,13 @@ import {
 } from '../database/repositories/student.repository';
 import { EducationNetworkRepository } from '../database/repositories/educationNetwork.repository';
 import { ClassroomRepository } from '../database/repositories/classroom.repository';
-import { EnrollmentRepository } from '../database/repositories/enrollment.repository';
+import {
+  EnrollmentRepository,
+  type Enrollment,
+} from '../database/repositories/enrollment.repository';
+import { AttendanceRecordRepository } from '../database/repositories/attendanceRecord.repository';
+import { AssessmentEntryRepository } from '../database/repositories/assessmentEntry.repository';
+import type { DrizzleDatabase } from '../database/database.types';
 import { TransactionManager } from '../database/transaction-manager';
 import { PaginatedResult } from '../database/repositories/drizzle.repository';
 import { ListQueryDto } from '../common/dto/list-query.dto';
@@ -21,6 +27,8 @@ export class StudentsService {
     private readonly educationNetworkRepository: EducationNetworkRepository,
     private readonly classroomRepository: ClassroomRepository,
     private readonly enrollmentRepository: EnrollmentRepository,
+    private readonly attendanceRecordRepository: AttendanceRecordRepository,
+    private readonly assessmentEntryRepository: AssessmentEntryRepository,
     private readonly transactionManager: TransactionManager,
   ) {}
 
@@ -89,15 +97,126 @@ export class StudentsService {
     id: string,
     dto: UpdateStudentDto,
   ): Promise<Student> {
-    const values: Partial<NewStudent> = { ...dto };
+    const { classroomId, ...studentFields } = dto;
+    const values: Partial<NewStudent> = { ...studentFields };
     if (dto.imageConsentGiven !== undefined) {
       values.imageConsentDate = dto.imageConsentGiven ? new Date() : null;
     }
 
-    return assertFound(
-      await this.studentRepository.updateInSchool(schoolId, id, values),
-      'Aluno não encontrado',
-    );
+    const targetClassroom = classroomId
+      ? assertFound(
+          await this.classroomRepository.findByIdInSchool(
+            schoolId,
+            classroomId,
+          ),
+          'Turma não encontrada',
+        )
+      : null;
+
+    return this.transactionManager.run(async (tx) => {
+      const studentRepository = this.studentRepository.withTransaction(tx);
+      const student = assertFound(
+        Object.keys(values).length > 0
+          ? await studentRepository.updateInSchool(schoolId, id, values)
+          : await studentRepository.findByIdInSchool(schoolId, id),
+        'Aluno não encontrado',
+      );
+      if (classroomId !== undefined) {
+        await this.moveToClassroom(
+          tx,
+          schoolId,
+          student.id,
+          targetClassroom?.id ?? null,
+        );
+      }
+      return student;
+    });
+  }
+
+  // Sem chamada nem avaliação na turma antiga, a troca é correção de cadastro: a matrícula muda de
+  // turma e mantém a data de início (o aluno segue com frequência retroativa). Com trabalho feito,
+  // é transferência: a antiga é encerrada hoje e a nova começa hoje, preservando o histórico.
+  private async moveToClassroom(
+    tx: DrizzleDatabase,
+    schoolId: string,
+    studentId: string,
+    targetClassroomId: string | null,
+  ): Promise<void> {
+    const enrollmentRepository = this.enrollmentRepository.withTransaction(tx);
+    const activeEnrollments =
+      await enrollmentRepository.findActiveForStudentsInSchool(schoolId, [
+        studentId,
+      ]);
+    if (
+      targetClassroomId !== null &&
+      activeEnrollments.length === 1 &&
+      activeEnrollments[0].classroomId === targetClassroomId
+    ) {
+      return;
+    }
+
+    const now = new Date();
+    let correctedEnrollment: Enrollment | null = null;
+    for (const enrollment of activeEnrollments) {
+      if (enrollment.classroomId === targetClassroomId) {
+        correctedEnrollment = enrollment;
+        continue;
+      }
+      const isCorrection =
+        targetClassroomId !== null &&
+        correctedEnrollment === null &&
+        !(await this.hasRecordedWork(tx, schoolId, enrollment));
+      if (isCorrection) {
+        correctedEnrollment = assertFound(
+          await enrollmentRepository.update(enrollment.id, {
+            classroomId: targetClassroomId,
+          }),
+          'Matrícula não encontrada',
+        );
+      } else {
+        await enrollmentRepository.update(enrollment.id, {
+          status: 'inactive',
+          endDate: now,
+        });
+      }
+    }
+
+    if (targetClassroomId !== null && correctedEnrollment === null) {
+      await enrollmentRepository.createInSchool(schoolId, {
+        studentId,
+        classroomId: targetClassroomId,
+        startDate: now,
+      });
+    }
+  }
+
+  private async hasRecordedWork(
+    tx: DrizzleDatabase,
+    schoolId: string,
+    enrollment: Enrollment,
+  ): Promise<boolean> {
+    if (
+      await this.attendanceRecordRepository
+        .withTransaction(tx)
+        .existsForStudentInClassroom(
+          schoolId,
+          enrollment.studentId,
+          enrollment.classroomId,
+        )
+    ) {
+      return true;
+    }
+    const classroom = await this.classroomRepository
+      .withTransaction(tx)
+      .findByIdInSchool(schoolId, enrollment.classroomId);
+    if (!classroom) return false;
+    return this.assessmentEntryRepository
+      .withTransaction(tx)
+      .existsForStudentInAcademicYear(
+        schoolId,
+        enrollment.studentId,
+        classroom.academicYearId,
+      );
   }
 
   async toggleStatus(

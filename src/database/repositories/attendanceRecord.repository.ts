@@ -22,6 +22,25 @@ export class AttendanceRecordRepository extends TenantScopedRepository<
     date: attendanceRecords.date,
   };
 
+  async existsForStudentInClassroom(
+    schoolId: string,
+    studentId: string,
+    classroomId: string,
+  ): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: attendanceRecords.id })
+      .from(attendanceRecords)
+      .where(
+        and(
+          eq(attendanceRecords.schoolId, schoolId),
+          eq(attendanceRecords.studentId, studentId),
+          eq(attendanceRecords.classroomId, classroomId),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
+  }
+
   async findManyForClassroomOnDate(
     schoolId: string,
     classroomId: string,
