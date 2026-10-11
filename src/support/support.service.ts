@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   AuditLogRepository,
   type AuditLog,
@@ -21,6 +21,8 @@ import { ListAuditLogsQueryDto } from './dto/list-audit-logs-query.dto';
 import { ListErrorLogsQueryDto } from './dto/list-error-logs-query.dto';
 import { CreateSupportAccountDto } from './dto/create-support-account.dto';
 import { ListQueryDto } from '../common/dto/list-query.dto';
+import { UpdateAccountDto } from '../common/dto/update-account.dto';
+import { updateAccountDetails } from '../common/utils/update-account-details.util';
 
 // Projeção explícita: nunca expõe passwordHash.
 export interface PublicSupportAccount {
@@ -72,6 +74,19 @@ export class SupportService {
     );
 
     return { ...toPublicSupportAccount(user), temporaryPassword };
+  }
+
+  async updateSupportAccount(
+    id: string,
+    dto: UpdateAccountDto,
+  ): Promise<PublicSupportAccount> {
+    const existing = await this.userRepository.findById(id);
+    if (!existing || existing.role !== 'support') {
+      throw new NotFoundException('Conta de Suporte não encontrada');
+    }
+    return toPublicSupportAccount(
+      await updateAccountDetails(this.userRepository, id, dto),
+    );
   }
 
   async listSupportAccounts(

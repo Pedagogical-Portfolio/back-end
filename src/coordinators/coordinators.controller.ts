@@ -17,6 +17,7 @@ import { ListQueryDto } from '../common/dto/list-query.dto';
 import { ToggleStatusDto } from '../common/dto/toggle-status.dto';
 import { CoordinatorsService } from './coordinators.service';
 import { CreateCoordinatorDto } from './dto/create-coordinator.dto';
+import { UpdateAccountDto } from '../common/dto/update-account.dto';
 
 @ApiTags('Coordinators')
 @ApiBearerAuth()
@@ -39,6 +40,15 @@ export class CoordinatorsController {
   @Get()
   findAll(@Query() query: ListQueryDto) {
     return this.coordinatorsService.findAll(query);
+  }
+
+  @ApiOperation({
+    summary: 'Edita nome, e-mail e telefone de um Coordenador',
+  })
+  @Audit('User.updateCoordinator', 'User')
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateAccountDto) {
+    return this.coordinatorsService.update(id, dto);
   }
 
   @ApiOperation({ summary: 'Ativa ou desativa uma conta de Coordenador' })

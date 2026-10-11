@@ -193,4 +193,117 @@ describe('Support (e2e)', () => {
       })
       .expect(403);
   });
+
+  describe('editing coordinators, schools and support accounts', () => {
+    it('edits a coordinator, refusing an e-mail that already belongs to someone else', async () => {
+      const [school] = await client<
+        { id: string }[]
+      >`select id from schools limit 1`;
+      const email = `coord-edit-e2e-${Date.now()}@escola.dev`;
+      const created = await request(app.getHttpServer())
+        .post('/coordinators')
+        .set('Authorization', `Bearer ${supportToken}`)
+        .send({
+          name: 'Coord Antiga',
+          email,
+          phone: '(11) 98765-1111',
+          schoolId: school.id,
+        })
+        .expect(201);
+      const { id } = (created.body as DataBody<{ id: string }>).data;
+
+      try {
+        const updated = await request(app.getHttpServer())
+          .patch(`/coordinators/${id}`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ name: 'Coord Renomeada' })
+          .expect(200);
+        expect((updated.body as DataBody<{ name: string }>).data.name).toBe(
+          'Coord Renomeada',
+        );
+
+        await request(app.getHttpServer())
+          .patch(`/coordinators/${id}`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ email: SUPPORT_EMAIL })
+          .expect(409);
+
+        await request(app.getHttpServer())
+          .patch(`/coordinators/${id}`)
+          .set('Authorization', `Bearer ${coordinatorToken}`)
+          .send({ name: 'Tentativa' })
+          .expect(403);
+      } finally {
+        await client`delete from users where id = ${id}`;
+      }
+    });
+
+    it('does not edit a non-coordinator account through the coordinator endpoint', async () => {
+      const [teacher] = await client<{ id: string }[]>`
+        select id from users where role = 'teacher' limit 1
+      `;
+      await request(app.getHttpServer())
+        .patch(`/coordinators/${teacher.id}`)
+        .set('Authorization', `Bearer ${supportToken}`)
+        .send({ name: 'Não Pode' })
+        .expect(404);
+    });
+
+    it('edits a support account', async () => {
+      const email = `suporte-edit-e2e-${Date.now()}@plataforma.dev`;
+      const created = await request(app.getHttpServer())
+        .post('/support/accounts')
+        .set('Authorization', `Bearer ${supportToken}`)
+        .send({ name: 'Suporte Antigo', email, phone: '(11) 98765-2222' })
+        .expect(201);
+      const { id } = (created.body as DataBody<{ id: string }>).data;
+
+      try {
+        const updated = await request(app.getHttpServer())
+          .patch(`/support/accounts/${id}`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ phone: '(11) 91234-0000' })
+          .expect(200);
+        expect((updated.body as DataBody<{ phone: string }>).data.phone).toBe(
+          '(11) 91234-0000',
+        );
+      } finally {
+        await client`delete from users where id = ${id}`;
+      }
+    });
+
+    it('edits a school name and CNPJ, refusing a CNPJ already in use', async () => {
+      const [taken] = await client<
+        { cnpj: string }[]
+      >`select cnpj from schools limit 1`;
+      const created = await request(app.getHttpServer())
+        .post('/schools')
+        .set('Authorization', `Bearer ${supportToken}`)
+        .send({ name: 'Escola Edição E2E', cnpj: '55.555.555/0001-55' })
+        .expect(201);
+      const { id } = (created.body as DataBody<{ id: string }>).data;
+
+      try {
+        const updated = await request(app.getHttpServer())
+          .patch(`/schools/${id}`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ name: 'Escola Renomeada E2E', cnpj: '55.555.555/0001-56' })
+          .expect(200);
+        expect(
+          (updated.body as DataBody<{ name: string; cnpj: string }>).data,
+        ).toMatchObject({
+          name: 'Escola Renomeada E2E',
+          cnpj: '55.555.555/0001-56',
+        });
+
+        await request(app.getHttpServer())
+          .patch(`/schools/${id}`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ cnpj: taken.cnpj })
+          .expect(409);
+      } finally {
+        await client`delete from schools where id = ${id}`;
+      }
+    });
+  });
 });

@@ -19,6 +19,7 @@ import { ListAuditLogsQueryDto } from './dto/list-audit-logs-query.dto';
 import { ListErrorLogsQueryDto } from './dto/list-error-logs-query.dto';
 import { ToggleErrorLogStatusDto } from './dto/toggle-error-log-status.dto';
 import { CreateSupportAccountDto } from './dto/create-support-account.dto';
+import { UpdateAccountDto } from '../common/dto/update-account.dto';
 
 @ApiTags('Support')
 @ApiBearerAuth()
@@ -35,6 +36,15 @@ export class SupportController {
   @Post('accounts')
   createAccount(@Body() dto: CreateSupportAccountDto) {
     return this.supportService.createSupportAccount(dto);
+  }
+
+  @ApiOperation({
+    summary: 'Edita nome, e-mail e telefone de uma conta de Suporte',
+  })
+  @Audit('User.updateSupportAccount', 'User')
+  @Patch('accounts/:id')
+  updateAccount(@Param('id') id: string, @Body() dto: UpdateAccountDto) {
+    return this.supportService.updateSupportAccount(id, dto);
   }
 
   @ApiOperation({ summary: 'Lista as contas de Suporte' })

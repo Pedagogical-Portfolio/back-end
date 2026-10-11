@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   UserRepository,
   type User,
@@ -12,6 +12,8 @@ import { createStaffAccount } from '../common/utils/create-staff-account.util';
 import { assertFound } from '../common/utils/assert-found.util';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { CreateCoordinatorDto } from './dto/create-coordinator.dto';
+import { UpdateAccountDto } from '../common/dto/update-account.dto';
+import { updateAccountDetails } from '../common/utils/update-account-details.util';
 
 // Projeção explícita: nunca expõe passwordHash.
 export interface PublicCoordinator {
@@ -82,6 +84,16 @@ export class CoordinatorsService {
       status: query.status,
     });
     return { ...result, data: result.data.map(toPublicCoordinator) };
+  }
+
+  async update(id: string, dto: UpdateAccountDto): Promise<PublicCoordinator> {
+    const existing = await this.userRepository.findById(id);
+    if (!existing || existing.role !== 'coordinator') {
+      throw new NotFoundException('Coordenador não encontrado');
+    }
+    return toPublicCoordinator(
+      await updateAccountDetails(this.userRepository, id, dto),
+    );
   }
 
   async toggleStatus(
