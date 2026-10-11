@@ -40,6 +40,7 @@ import { CoordinatorsModule } from './coordinators/coordinators.module';
 import { SchoolsModule } from './schools/schools.module';
 import { SystemSettingsModule } from './system-settings/system-settings.module';
 import { PedagoguesModule } from './pedagogues/pedagogues.module';
+import { PrincipalsModule } from './principals/principals.module';
 import { AttendanceModule } from './attendance/attendance.module';
 import { ClassContentModule } from './class-content/class-content.module';
 import { StaffModule } from './staff/staff.module';
@@ -101,6 +102,7 @@ import {
     SchoolsModule,
     SystemSettingsModule,
     PedagoguesModule,
+    PrincipalsModule,
     AttendanceModule,
     ClassContentModule,
     StaffModule,

@@ -77,6 +77,14 @@ export class UserRepository extends ActivatableRepository<
     return this.findManyByRoleInSchool(schoolId, 'pedagogue', params, filters);
   }
 
+  findManyPrincipalsInSchool(
+    schoolId: string,
+    params: PaginationParams,
+    filters: { search?: string; status?: string } = {},
+  ): Promise<PaginatedResult<User>> {
+    return this.findManyByRoleInSchool(schoolId, 'principal', params, filters);
+  }
+
   findManyCoordinators(
     params: PaginationParams,
     filters: { search?: string; status?: string } = {},
