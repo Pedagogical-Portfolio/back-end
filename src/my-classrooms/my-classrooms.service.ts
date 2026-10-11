@@ -5,6 +5,7 @@ import {
   type Classroom,
 } from '../database/repositories/classroom.repository';
 import { EnrollmentRepository } from '../database/repositories/enrollment.repository';
+import { AcademicYearRepository } from '../database/repositories/academicYear.repository';
 import {
   StudentRepository,
   type Student,
@@ -15,6 +16,11 @@ import {
 } from '../database/repositories/drizzle.repository';
 import { assertFound } from '../common/utils/assert-found.util';
 
+// O Professor não lista anos letivos; o ano vem junto para a tela separar as turmas por ano.
+export type MyClassroom = Classroom & {
+  academicYear: { year: number; startDate: Date; endDate: Date } | null;
+};
+
 @Injectable()
 export class MyClassroomsService {
   constructor(
@@ -22,13 +28,14 @@ export class MyClassroomsService {
     private readonly classroomRepository: ClassroomRepository,
     private readonly enrollmentRepository: EnrollmentRepository,
     private readonly studentRepository: StudentRepository,
+    private readonly academicYearRepository: AcademicYearRepository,
   ) {}
 
   async findMyClassrooms(
     schoolId: string,
     teacherId: string,
     params: PaginationParams,
-  ): Promise<PaginatedResult<Classroom>> {
+  ): Promise<PaginatedResult<MyClassroom>> {
     const assignments =
       await this.teacherAssignmentRepository.findActiveForTeacher(
         schoolId,
@@ -42,7 +49,29 @@ export class MyClassroomsService {
       schoolId,
       classroomIds,
     );
-    return { data: classrooms, meta: assignments.meta };
+    const academicYears =
+      await this.academicYearRepository.findManyByIdsInSchool(schoolId, [
+        ...new Set(classrooms.map((classroom) => classroom.academicYearId)),
+      ]);
+    const academicYearById = new Map(
+      academicYears.map((academicYear) => [academicYear.id, academicYear]),
+    );
+    return {
+      data: classrooms.map((classroom) => {
+        const academicYear = academicYearById.get(classroom.academicYearId);
+        return {
+          ...classroom,
+          academicYear: academicYear
+            ? {
+                year: academicYear.year,
+                startDate: academicYear.startDate,
+                endDate: academicYear.endDate,
+              }
+            : null,
+        };
+      }),
+      meta: assignments.meta,
+    };
   }
 
   async findStudentsInMyClassroom(

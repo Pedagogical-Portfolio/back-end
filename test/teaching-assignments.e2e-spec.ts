@@ -136,9 +136,10 @@ describe('TeacherAssignment + Enrollment + MyClassrooms (e2e)', () => {
       .expect(200);
     const myClassrooms = (myClassroomsResponse.body as DataBody<IdResource[]>)
       .data;
-    expect(
-      myClassrooms.some((classroom) => classroom.id === assignedClassroomId),
-    ).toBe(true);
+    const assignedClassroom = (
+      myClassrooms as (IdResource & { academicYear: { year: number } | null })[]
+    ).find((classroom) => classroom.id === assignedClassroomId);
+    expect(assignedClassroom?.academicYear?.year).toBe(2030);
     expect(
       myClassrooms.some((classroom) => classroom.id === otherClassroomId),
     ).toBe(false);
