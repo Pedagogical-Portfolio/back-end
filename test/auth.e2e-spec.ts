@@ -31,6 +31,7 @@ interface CurrentUserData {
   userId: string;
   role: string;
   schoolId: string | null;
+  name: string;
 }
 
 describe('Auth (e2e)', () => {
@@ -138,6 +139,7 @@ describe('Auth (e2e)', () => {
 
     const meData = (meResponse.body as DataBody<CurrentUserData>).data;
     expect(meData).toMatchObject({ role: 'coordinator' });
+    expect(meData.name).toEqual(expect.any(String));
     expect(meData.schoolId).toBeDefined();
 
     const refreshResponse = await request(app.getHttpServer())

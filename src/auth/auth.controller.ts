@@ -37,8 +37,10 @@ export class AuthController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get('me')
-  me(@CurrentUser() user: AuthenticatedUser): AuthenticatedUser {
-    return user;
+  me(
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<AuthenticatedUser & { name: string }> {
+    return this.authService.currentProfile(user);
   }
 
   @ApiOperation({ summary: 'Troca a senha do usuário autenticado' })

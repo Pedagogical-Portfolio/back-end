@@ -65,6 +65,14 @@ export class AuthService {
     return this.issueTokens(user);
   }
 
+  async currentProfile(
+    user: AuthenticatedUser,
+  ): Promise<AuthenticatedUser & { name: string }> {
+    const record = await this.userRepository.findById(user.userId);
+    if (!record) throw new UnauthorizedException('Usuário não encontrado');
+    return { ...user, name: record.name };
+  }
+
   async issueTokens(user: User): Promise<TokenPair> {
     const payload: AccessTokenPayload = {
       sub: user.id,
