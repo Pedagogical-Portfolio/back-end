@@ -12,7 +12,9 @@ import { TeacherAssignmentRepository } from '../database/repositories/teacherAss
 import { UpdateStaffDto } from './dto/update-staff.dto';
 import { UpdateStaffRoleDto } from './dto/update-staff-role.dto';
 
-type StaffRole = 'teacher' | 'pedagogue';
+type StaffRole = 'teacher' | 'pedagogue' | 'principal';
+
+const STAFF_ROLES: readonly string[] = ['teacher', 'pedagogue', 'principal'];
 
 export interface PublicStaff {
   id: string;
@@ -50,7 +52,7 @@ export class StaffService {
     const existing = await this.userRepository.findById(id);
     if (
       !existing ||
-      (existing.role !== 'teacher' && existing.role !== 'pedagogue') ||
+      !STAFF_ROLES.includes(existing.role) ||
       existing.schoolId !== schoolId
     ) {
       throw new NotFoundException('Usuário não encontrado');
@@ -94,8 +96,8 @@ export class StaffService {
       return toPublicStaff(existing);
     }
 
-    // Só Professor -> Pedagogo precisa da checagem: Pedagogo nunca tem teacher_assignments.
-    if (existing.role === 'teacher' && dto.role === 'pedagogue') {
+    // Só quem deixa de ser Professor precisa da checagem: os outros perfis nunca têm teacher_assignments.
+    if (existing.role === 'teacher') {
       const activeAssignments =
         await this.teacherAssignmentRepository.findActiveForTeacher(
           schoolId,

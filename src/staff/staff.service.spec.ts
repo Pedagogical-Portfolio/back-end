@@ -121,7 +121,7 @@ describe('StaffService.update', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('rejects when the target user is not a teacher or pedagogue', async () => {
+  it('rejects when the target user is not school staff (teacher, pedagogue or principal)', async () => {
     const { service, update } = buildService({
       findById: jest.fn().mockResolvedValue({
         id: 'user-1',
@@ -164,6 +164,33 @@ describe('StaffService.updateRole', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(findActiveForTeacher).toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
+  });
+
+  it('also blocks turning a teacher with classrooms into a principal', async () => {
+    const { service, update } = buildService({
+      findActiveForTeacher: jest
+        .fn()
+        .mockResolvedValue({ data: [{ id: 'a1' }], meta: { total: 1 } }),
+    });
+
+    await expect(
+      service.updateRole(SCHOOL_ID, 'user-1', { role: 'principal' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('edits a principal like any other school staff account', async () => {
+    const { service, update } = buildService({
+      findById: jest.fn().mockResolvedValue({
+        id: 'user-1',
+        role: 'principal',
+        schoolId: SCHOOL_ID,
+      }),
+    });
+
+    await service.update(SCHOOL_ID, 'user-1', { name: 'Diretora Ana' });
+
+    expect(update).toHaveBeenCalledWith('user-1', { name: 'Diretora Ana' });
   });
 
   it('changes role from pedagogue to teacher without checking assignments', async () => {
