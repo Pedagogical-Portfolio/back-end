@@ -80,8 +80,12 @@ export class EnrollmentsService {
       'Matrícula não encontrada',
     );
 
+    // Encerrar grava até quando o aluno ficou na turma; reativar volta a matrícula para vigente.
     return assertFound(
-      await this.enrollmentRepository.toggleStatus(id, status),
+      await this.enrollmentRepository.update(id, {
+        status,
+        endDate: status === 'inactive' ? new Date() : null,
+      }),
       'Matrícula não encontrada',
     );
   }
