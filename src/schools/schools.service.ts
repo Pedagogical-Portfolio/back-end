@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { TransactionManager } from '../database/transaction-manager';
 import { DEFAULT_NETWORK_NAME } from '../database/seed-data/reference-data';
 import {
@@ -12,6 +12,7 @@ import {
 } from '../database/repositories/drizzle.repository';
 import { assertFound } from '../common/utils/assert-found.util';
 import { CreateSchoolDto } from './dto/create-school.dto';
+import { UpdateSchoolDto } from './dto/update-school.dto';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 
 @Injectable()
@@ -52,6 +53,22 @@ export class SchoolsService {
       search: query.search,
       status: query.status,
     });
+  }
+
+  async update(id: string, dto: UpdateSchoolDto): Promise<School> {
+    if (dto.cnpj) {
+      const cnpjOwner = await this.schoolRepository.findByCnpj(dto.cnpj);
+      if (cnpjOwner && cnpjOwner.id !== id) {
+        throw new ConflictException('Já existe uma escola com este CNPJ');
+      }
+    }
+    return assertFound(
+      await this.schoolRepository.update(id, {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.cnpj !== undefined ? { cnpj: dto.cnpj } : {}),
+      }),
+      'Escola não encontrada',
+    );
   }
 
   async toggleStatus(

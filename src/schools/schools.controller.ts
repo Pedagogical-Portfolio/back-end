@@ -17,6 +17,7 @@ import { ListQueryDto } from '../common/dto/list-query.dto';
 import { ToggleStatusDto } from '../common/dto/toggle-status.dto';
 import { SchoolsService } from './schools.service';
 import { CreateSchoolDto } from './dto/create-school.dto';
+import { UpdateSchoolDto } from './dto/update-school.dto';
 
 @ApiTags('Schools')
 @ApiBearerAuth()
@@ -39,6 +40,13 @@ export class SchoolsController {
   @Get()
   findAll(@Query() query: ListQueryDto) {
     return this.schoolsService.findAll(query);
+  }
+
+  @ApiOperation({ summary: 'Edita o nome e o CNPJ de uma escola' })
+  @Audit('School.update', 'School')
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateSchoolDto) {
+    return this.schoolsService.update(id, dto);
   }
 
   @ApiOperation({ summary: 'Ativa ou desativa uma escola' })

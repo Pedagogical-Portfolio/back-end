@@ -24,6 +24,15 @@ export class SchoolRepository extends ActivatableRepository<
     status: schools.status,
   };
 
+  async findByCnpj(cnpj: string): Promise<School | undefined> {
+    const [school] = await this.db
+      .select()
+      .from(schools)
+      .where(eq(schools.cnpj, cnpj))
+      .limit(1);
+    return school;
+  }
+
   async findManyActive(): Promise<School[]> {
     return this.db
       .select()
