@@ -11,6 +11,10 @@ import { TeacherAssignmentRepository } from '../database/repositories/teacherAss
 import { UpdateStaffDto } from './dto/update-staff.dto';
 import { updateAccountDetails } from '../common/utils/update-account-details.util';
 import { UpdateStaffRoleDto } from './dto/update-staff-role.dto';
+import {
+  resetAccountPassword,
+  type PasswordResetResult,
+} from '../common/utils/reset-account-password.util';
 
 type StaffRole = 'teacher' | 'pedagogue' | 'principal';
 
@@ -58,6 +62,16 @@ export class StaffService {
       throw new NotFoundException('Usuário não encontrado');
     }
     return existing;
+  }
+
+  async resetPassword(
+    schoolId: string,
+    id: string,
+  ): Promise<PasswordResetResult> {
+    return resetAccountPassword(
+      this.userRepository,
+      await this.findStaffOrFail(schoolId, id),
+    );
   }
 
   async update(

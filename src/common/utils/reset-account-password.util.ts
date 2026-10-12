@@ -1,0 +1,32 @@
+import { hash } from 'bcryptjs';
+import type {
+  UserRepository,
+  User,
+} from '../../database/repositories/user.repository';
+import { PASSWORD_SALT_ROUNDS } from './invite-token.util';
+import { generateTemporaryPassword } from './password-policy.util';
+
+export interface PasswordResetResult {
+  id: string;
+  email: string;
+  // Mostrada uma única vez a quem redefiniu; nunca persistida em texto nem auditada.
+  temporaryPassword: string;
+}
+
+// Esquecimento de senha sem e-mail: quem cria a conta redefine. Mesma regra da criação (decisão do
+// usuário) e troca obrigatória no próximo login, que é o que limita a janela da senha previsível.
+export async function resetAccountPassword(
+  userRepository: UserRepository,
+  user: User,
+): Promise<PasswordResetResult> {
+  const temporaryPassword = generateTemporaryPassword(
+    user.name,
+    user.phone ?? '',
+  );
+  const passwordHash = await hash(temporaryPassword, PASSWORD_SALT_ROUNDS);
+  await userRepository.update(user.id, {
+    passwordHash,
+    mustChangePassword: true,
+  });
+  return { id: user.id, email: user.email, temporaryPassword };
+}

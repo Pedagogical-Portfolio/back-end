@@ -174,9 +174,8 @@ describe('Staff (e2e)', () => {
       .set('Authorization', `Bearer ${coordinatorToken}`)
       .query({ pageSize: 1 })
       .expect(200);
-    const classroom = (
-      classroomsResponse.body as DataBody<{ id: string }[]>
-    ).data[0];
+    const classroom = (classroomsResponse.body as DataBody<{ id: string }[]>)
+      .data[0];
     expect(classroom).toBeDefined();
 
     const assignmentResponse = await request(app.getHttpServer())
@@ -184,9 +183,8 @@ describe('Staff (e2e)', () => {
       .set('Authorization', `Bearer ${coordinatorToken}`)
       .send({ teacherId: teacher.id, classroomId: classroom.id })
       .expect(201);
-    const assignmentId = (
-      assignmentResponse.body as DataBody<{ id: string }>
-    ).data.id;
+    const assignmentId = (assignmentResponse.body as DataBody<{ id: string }>)
+      .data.id;
 
     const response = await request(app.getHttpServer())
       .patch(`/staff/${teacher.id}/role`)
@@ -200,5 +198,79 @@ describe('Staff (e2e)', () => {
       .set('Authorization', `Bearer ${coordinatorToken}`)
       .send({ status: 'inactive' })
       .expect(200);
+  });
+
+  describe('password reset for someone who forgot it', () => {
+    it('lets the coordinator reset a teacher password: the old one stops working and the new one forces a change', async () => {
+      const teacher = await createTeacher();
+      // A conta nasce com a senha temporária; a pessoa troca, e depois esquece.
+      const firstToken = await login(
+        app,
+        teacher.email,
+        teacher.temporaryPassword,
+      );
+      await request(app.getHttpServer())
+        .patch('/auth/change-password')
+        .set('Authorization', `Bearer ${firstToken}`)
+        .send({ newPassword: 'SenhaEsquecida1!' })
+        .expect(200);
+
+      const reset = await request(app.getHttpServer())
+        .patch(`/staff/${teacher.id}/password-reset`)
+        .set('Authorization', `Bearer ${coordinatorToken}`)
+        .expect(200);
+      const result = (
+        reset.body as DataBody<{
+          id: string;
+          email: string;
+          temporaryPassword: string;
+        }>
+      ).data;
+      expect(result).toMatchObject({ id: teacher.id, email: teacher.email });
+      expect(result).not.toHaveProperty('passwordHash');
+
+      await request(app.getHttpServer())
+        .post('/auth/login')
+        .send({ email: teacher.email, password: 'SenhaEsquecida1!' })
+        .expect(401);
+
+      const newToken = await login(
+        app,
+        teacher.email,
+        result.temporaryPassword,
+      );
+      const me = await request(app.getHttpServer())
+        .get('/auth/me')
+        .set('Authorization', `Bearer ${newToken}`)
+        .expect(200);
+      expect(
+        (me.body as DataBody<{ mustChangePassword: boolean }>).data
+          .mustChangePassword,
+      ).toBe(true);
+
+      const [audit] = await client<{ change_summary: string | null }[]>`
+        select change_summary from audit_logs
+        where action = 'User.resetPassword' and entity_id = ${teacher.id}
+        order by created_at desc limit 1
+      `;
+      expect(audit).toBeDefined();
+      expect(JSON.stringify(audit)).not.toContain(result.temporaryPassword);
+    });
+
+    it('denies the reset to a non-coordinator and never resets a coordinator through the staff route', async () => {
+      const teacher = await createTeacher();
+      await request(app.getHttpServer())
+        .patch(`/staff/${teacher.id}/password-reset`)
+        .set('Authorization', `Bearer ${teacherToken}`)
+        .expect(403);
+
+      const [coordinator] = await client<{ id: string }[]>`
+        select id from users where email = ${COORDINATOR_EMAIL}
+      `;
+      await request(app.getHttpServer())
+        .patch(`/staff/${coordinator.id}/password-reset`)
+        .set('Authorization', `Bearer ${coordinatorToken}`)
+        .expect(404);
+    });
   });
 });

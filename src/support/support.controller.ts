@@ -65,6 +65,19 @@ export class SupportController {
     );
   }
 
+  @ApiOperation({
+    summary:
+      'Gera uma senha temporária para outra conta de Suporte que esqueceu a senha',
+  })
+  @Audit('User.resetPassword', 'User')
+  @Patch('accounts/:id/password-reset')
+  resetAccountPassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    return this.supportService.resetSupportAccountPassword(user.userId, id);
+  }
+
   @ApiOperation({ summary: 'Lista as contas de Suporte' })
   @Get('accounts')
   listAccounts(@Query() query: ListQueryDto) {

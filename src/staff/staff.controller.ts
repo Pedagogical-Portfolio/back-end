@@ -42,4 +42,14 @@ export class StaffController {
   ) {
     return this.staffService.updateRole(schoolId, id, dto);
   }
+
+  @ApiOperation({
+    summary:
+      'Gera uma senha temporária para quem esqueceu a senha (troca obrigatória no próximo login)',
+  })
+  @Audit('User.resetPassword', 'User')
+  @Patch(':id/password-reset')
+  resetPassword(@CurrentSchoolId() schoolId: string, @Param('id') id: string) {
+    return this.staffService.resetPassword(schoolId, id);
+  }
 }

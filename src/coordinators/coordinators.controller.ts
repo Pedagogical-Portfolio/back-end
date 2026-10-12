@@ -51,6 +51,16 @@ export class CoordinatorsController {
     return this.coordinatorsService.update(id, dto);
   }
 
+  @ApiOperation({
+    summary:
+      'Gera uma senha temporária para o Coordenador que esqueceu a senha',
+  })
+  @Audit('User.resetPassword', 'User')
+  @Patch(':id/password-reset')
+  resetPassword(@Param('id') id: string) {
+    return this.coordinatorsService.resetPassword(id);
+  }
+
   @ApiOperation({ summary: 'Ativa ou desativa uma conta de Coordenador' })
   @Audit('User.toggleCoordinatorStatus', 'User')
   @Patch(':id/status')

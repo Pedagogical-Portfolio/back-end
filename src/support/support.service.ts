@@ -27,6 +27,10 @@ import { CreateSupportAccountDto } from './dto/create-support-account.dto';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { UpdateAccountDto } from '../common/dto/update-account.dto';
 import { updateAccountDetails } from '../common/utils/update-account-details.util';
+import {
+  resetAccountPassword,
+  type PasswordResetResult,
+} from '../common/utils/reset-account-password.util';
 
 // Projeção explícita: nunca expõe passwordHash.
 export interface PublicSupportAccount {
@@ -114,6 +118,23 @@ export class SupportService {
         'Conta de Suporte não encontrada',
       ),
     );
+  }
+
+  // A própria senha se troca em "Alterar senha"; redefinir aqui é para quem não consegue entrar.
+  async resetSupportAccountPassword(
+    currentUserId: string,
+    id: string,
+  ): Promise<PasswordResetResult> {
+    const existing = await this.userRepository.findById(id);
+    if (!existing || existing.role !== 'support') {
+      throw new NotFoundException('Conta de Suporte não encontrada');
+    }
+    if (id === currentUserId) {
+      throw new BadRequestException(
+        'Para a sua própria conta, use "Alterar senha".',
+      );
+    }
+    return resetAccountPassword(this.userRepository, existing);
   }
 
   async listSupportAccounts(

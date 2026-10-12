@@ -14,6 +14,10 @@ import { ListQueryDto } from '../common/dto/list-query.dto';
 import { CreateCoordinatorDto } from './dto/create-coordinator.dto';
 import { UpdateAccountDto } from '../common/dto/update-account.dto';
 import { updateAccountDetails } from '../common/utils/update-account-details.util';
+import {
+  resetAccountPassword,
+  type PasswordResetResult,
+} from '../common/utils/reset-account-password.util';
 
 // Projeção explícita: nunca expõe passwordHash.
 export interface PublicCoordinator {
@@ -94,6 +98,14 @@ export class CoordinatorsService {
     return toPublicCoordinator(
       await updateAccountDetails(this.userRepository, id, dto),
     );
+  }
+
+  async resetPassword(id: string): Promise<PasswordResetResult> {
+    const existing = await this.userRepository.findById(id);
+    if (!existing || existing.role !== 'coordinator') {
+      throw new NotFoundException('Coordenador não encontrado');
+    }
+    return resetAccountPassword(this.userRepository, existing);
   }
 
   async toggleStatus(

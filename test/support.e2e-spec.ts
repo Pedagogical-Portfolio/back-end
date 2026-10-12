@@ -281,6 +281,69 @@ describe('Support (e2e)', () => {
       }
     });
 
+    it('resets the password of a coordinator and of another support account, never your own', async () => {
+      const [school] = await client<
+        { id: string }[]
+      >`select id from schools limit 1`;
+      const coordinatorEmail = `coord-reset-e2e-${Date.now()}@escola.dev`;
+      const coordinator = await request(app.getHttpServer())
+        .post('/coordinators')
+        .set('Authorization', `Bearer ${supportToken}`)
+        .send({
+          name: 'Coord Esquecida',
+          email: coordinatorEmail,
+          phone: '(11) 98765-4444',
+          schoolId: school.id,
+        })
+        .expect(201);
+      const coordinatorId = (coordinator.body as DataBody<{ id: string }>).data
+        .id;
+
+      const supportEmail = `suporte-reset-e2e-${Date.now()}@plataforma.dev`;
+      const support = await request(app.getHttpServer())
+        .post('/support/accounts')
+        .set('Authorization', `Bearer ${supportToken}`)
+        .send({
+          name: 'Suporte Esquecido',
+          email: supportEmail,
+          phone: '(11) 98765-5555',
+        })
+        .expect(201);
+      const supportId = (support.body as DataBody<{ id: string }>).data.id;
+
+      try {
+        const coordinatorReset = await request(app.getHttpServer())
+          .patch(`/coordinators/${coordinatorId}/password-reset`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .expect(200);
+        const coordinatorPassword = (
+          coordinatorReset.body as DataBody<{ temporaryPassword: string }>
+        ).data.temporaryPassword;
+        await login(app, coordinatorEmail, coordinatorPassword);
+
+        await request(app.getHttpServer())
+          .patch(`/support/accounts/${supportId}/password-reset`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .expect(200);
+
+        const [self] = await client<{ id: string }[]>`
+          select id from users where email = ${SUPPORT_EMAIL}
+        `;
+        await request(app.getHttpServer())
+          .patch(`/support/accounts/${self.id}/password-reset`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .expect(400);
+
+        await request(app.getHttpServer())
+          .patch(`/coordinators/${coordinatorId}/password-reset`)
+          .set('Authorization', `Bearer ${coordinatorToken}`)
+          .expect(403);
+      } finally {
+        await client`delete from audit_logs where entity_id in (${coordinatorId}, ${supportId})`;
+        await client`delete from users where id in (${coordinatorId}, ${supportId})`;
+      }
+    });
+
     it('edits a support account', async () => {
       const email = `suporte-edit-e2e-${Date.now()}@plataforma.dev`;
       const created = await request(app.getHttpServer())
