@@ -45,9 +45,14 @@ export class MyClassroomsService {
     const classroomIds = assignments.data.map(
       (assignment) => assignment.classroomId,
     );
-    const classrooms = await this.classroomRepository.findManyByIdsInSchool(
-      schoolId,
-      classroomIds,
+    // Turma inativa some para o professor (decisão do usuário); a coordenação continua vendo tudo dela.
+    const assignedClassrooms =
+      await this.classroomRepository.findManyByIdsInSchool(
+        schoolId,
+        classroomIds,
+      );
+    const classrooms = assignedClassrooms.filter(
+      (classroom) => classroom.status === 'active',
     );
     const academicYears =
       await this.academicYearRepository.findManyByIdsInSchool(schoolId, [
@@ -70,7 +75,12 @@ export class MyClassroomsService {
             : null,
         };
       }),
-      meta: assignments.meta,
+      meta: {
+        ...assignments.meta,
+        total:
+          assignments.meta.total -
+          (assignedClassrooms.length - classrooms.length),
+      },
     };
   }
 
