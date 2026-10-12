@@ -57,8 +57,10 @@ async function bootstrap() {
   // Swagger desligado em produção: não expõe a superfície da API.
   if (process.env.NODE_ENV !== 'production') {
     const config = new DocumentBuilder()
-      .setTitle('Portfólio Pedagógico API')
-      .setDescription('Contrato da API do Portfólio Pedagógico PWA')
+      .setTitle('SIPED API')
+      .setDescription(
+        'Contrato da API do SIPED (Sistema Integrado Pedagógico de Educação e Desenvolvimento)',
+      )
       .setVersion('1.0')
       .addBearerAuth()
       .build();
