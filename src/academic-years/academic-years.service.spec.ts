@@ -210,37 +210,121 @@ describe('AcademicYearsService.create', () => {
 });
 
 describe('AcademicYearsService.update', () => {
-  it('re-syncs both calendar events after the dates change', async () => {
-    const updated = {
-      id: 'ay-1',
-      year: 2026,
-      startDate: new Date('2026-02-15'),
-      endDate: new Date('2026-12-20'),
-    };
-    const { service, calendarEventsService } = buildService({
+  const current = {
+    id: 'ay-1',
+    year: 2026,
+    status: 'active',
+    startDate: new Date('2026-02-01'),
+    endDate: new Date('2026-12-15'),
+  };
+  const terms = [
+    {
+      id: 't1',
+      ordinal: 1,
+      label: '1ª Etapa',
+      startDate: new Date('2026-02-01'),
+      endDate: new Date('2026-05-15'),
+    },
+    {
+      id: 't2',
+      ordinal: 2,
+      label: '2ª Etapa',
+      startDate: new Date('2026-05-16'),
+      endDate: new Date('2026-08-31'),
+    },
+    {
+      id: 't3',
+      ordinal: 3,
+      label: '3ª Etapa',
+      startDate: new Date('2026-09-01'),
+      endDate: new Date('2026-12-15'),
+    },
+  ];
+
+  it('re-syncs both calendar events after the dates change, keeping terms that still fit', async () => {
+    const updated = { ...current, startDate: new Date('2026-01-20') };
+    const upsertSystemEvent = jest.fn().mockResolvedValue(undefined);
+    const updateTerm = jest.fn();
+    const syncFromTerms = jest.fn();
+    const { service } = buildService({
       academicYearRepository: {
+        findByIdInSchool: jest.fn().mockResolvedValue(current),
         updateInSchool: jest.fn().mockResolvedValue(updated),
       },
+      academicTermRepository: {
+        findByAcademicYear: jest.fn().mockResolvedValue(terms),
+        update: updateTerm,
+      },
+      calendarEventsService: { upsertSystemEvent },
+      reportCyclesService: { syncFromTerms },
     });
 
-    await service.update(SCHOOL_ID, 'ay-1', USER_ID, {
-      startDate: '2026-02-15',
+    const result = await service.update(SCHOOL_ID, 'ay-1', USER_ID, {
+      startDate: '2026-01-20',
     });
 
-    expect(calendarEventsService.upsertSystemEvent).toHaveBeenCalledTimes(2);
-    expect(calendarEventsService.upsertSystemEvent).toHaveBeenCalledWith(
+    expect(upsertSystemEvent).toHaveBeenCalledWith(
       SCHOOL_ID,
       expect.objectContaining({
         sourceType: 'academicYearStart',
         startDate: updated.startDate,
       }),
     );
+    expect(result.termsRedistributed).toBe(false);
+    expect(updateTerm).not.toHaveBeenCalled();
+    expect(syncFromTerms).not.toHaveBeenCalled();
+  });
+
+  it('redistributes the 3 terms and re-syncs report cycles when a term falls outside the new period', async () => {
+    const updated = { ...current, endDate: new Date('2026-11-30') };
+    const update = jest.fn((id: string, values: object) =>
+      Promise.resolve({ ...terms.find((term) => term.id === id), ...values }),
+    );
+    const syncFromTerms = jest.fn().mockResolvedValue(undefined);
+    const { service } = buildService({
+      academicYearRepository: {
+        findByIdInSchool: jest.fn().mockResolvedValue(current),
+        updateInSchool: jest.fn().mockResolvedValue(updated),
+      },
+      academicTermRepository: {
+        findByAcademicYear: jest.fn().mockResolvedValue(terms),
+        update: update as unknown as AcademicTermRepository['update'],
+      },
+      reportCyclesService: { syncFromTerms },
+    });
+
+    const result = await service.update(SCHOOL_ID, 'ay-1', USER_ID, {
+      endDate: '2026-11-30',
+    });
+
+    expect(result.termsRedistributed).toBe(true);
+    expect(update).toHaveBeenCalledTimes(3);
+    expect(update).toHaveBeenLastCalledWith(
+      't3',
+      expect.objectContaining({ endDate: new Date('2026-11-30') }),
+    );
+    expect(syncFromTerms).toHaveBeenCalled();
+  });
+
+  it('rejects an end date before the start date', async () => {
+    const updateInSchool = jest.fn();
+    const { service } = buildService({
+      academicYearRepository: {
+        findByIdInSchool: jest.fn().mockResolvedValue(current),
+        updateInSchool,
+      },
+    });
+
+    await expect(
+      service.update(SCHOOL_ID, 'ay-1', USER_ID, { endDate: '2026-01-10' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(updateInSchool).not.toHaveBeenCalled();
   });
 
   it('raises not found for an academic year outside the school', async () => {
     const { service } = buildService({
       academicYearRepository: {
-        updateInSchool: jest.fn().mockResolvedValue(undefined),
+        findByIdInSchool: jest.fn().mockResolvedValue(undefined),
       },
     });
 

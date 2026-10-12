@@ -108,6 +108,7 @@ export class AcademicYearsService {
   ): Promise<AcademicYear> {
     const startDate = new Date(dto.startDate);
     const endDate = new Date(dto.endDate);
+    assertYearRange(startDate, endDate);
 
     const { academicYear: created, terms } = await this.transactionManager.run(
       async (tx) => {
@@ -167,7 +168,8 @@ export class AcademicYearsService {
     id: string,
     userId: string,
     dto: UpdateAcademicYearDto,
-  ): Promise<AcademicYear> {
+  ): Promise<AcademicYear & { termsRedistributed: boolean }> {
+    const current = await this.findOne(schoolId, id);
     const values: Partial<NewAcademicYear> = {};
     if (dto.year !== undefined) {
       values.year = dto.year;
@@ -178,13 +180,63 @@ export class AcademicYearsService {
     if (dto.endDate !== undefined) {
       values.endDate = new Date(dto.endDate);
     }
+    const startDate = values.startDate ?? current.startDate;
+    const endDate = values.endDate ?? current.endDate;
+    assertYearRange(startDate, endDate);
 
-    const updated = assertFound(
-      await this.academicYearRepository.updateInSchool(schoolId, id, values),
-      'Ciclo letivo não encontrado',
+    const existingTerms = await this.academicTermRepository.findByAcademicYear(
+      schoolId,
+      id,
     );
+    // Etapas que continuam dentro do período ficam como estão (podem ter sido ajustadas à mão);
+    // se alguma sair, as 3 são redistribuídas como na criação (decisão do usuário).
+    const termsOutOfRange = existingTerms.some(
+      (term) => term.startDate < startDate || term.endDate > endDate,
+    );
+
+    const { updated, terms } = await this.transactionManager.run(async (tx) => {
+      const row = assertFound(
+        await this.academicYearRepository
+          .withTransaction(tx)
+          .updateInSchool(schoolId, id, values),
+        'Ano letivo não encontrado',
+      );
+      if (!termsOutOfRange) {
+        return { updated: row, terms: existingTerms };
+      }
+      const generated = generateAcademicTerms(startDate, endDate);
+      const rows: AcademicTerm[] = [];
+      for (const term of [...existingTerms].sort(
+        (a, b) => a.ordinal - b.ordinal,
+      )) {
+        const target = generated.find((item) => item.ordinal === term.ordinal);
+        if (!target) continue;
+        rows.push(
+          assertFound(
+            await this.academicTermRepository
+              .withTransaction(tx)
+              .update(term.id, {
+                startDate: target.startDate,
+                endDate: target.endDate,
+              }),
+            'Etapa não encontrada',
+          ),
+        );
+      }
+      return { updated: row, terms: rows };
+    });
+
     await this.syncCalendarEvents(schoolId, updated, userId);
-    return updated;
+    if (termsOutOfRange) {
+      await this.syncTermCalendarEvents(
+        schoolId,
+        terms,
+        userId,
+        updated.status === 'inactive' ? 'inactive' : 'active',
+      );
+      await this.reportCyclesService.syncFromTerms(schoolId, terms, userId);
+    }
+    return { ...updated, termsRedistributed: termsOutOfRange };
   }
 
   async toggleStatus(
@@ -318,5 +370,13 @@ export class AcademicYearsService {
     );
     await this.reportCyclesService.syncFromTerms(schoolId, updated, userId);
     return updated;
+  }
+}
+
+function assertYearRange(startDate: Date, endDate: Date): void {
+  if (startDate > endDate) {
+    throw new BadRequestException(
+      'A data de término do ano letivo não pode ser antes da data de início.',
+    );
   }
 }

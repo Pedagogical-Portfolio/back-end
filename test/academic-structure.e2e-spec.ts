@@ -114,6 +114,42 @@ describe('Academic structure (e2e): AcademicYear + Classroom', () => {
     ]);
   });
 
+  it('redistributes the terms when the academic year shrinks, and rejects an inverted period', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/academic-years')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ year: 2034, startDate: '2034-02-01', endDate: '2034-12-15' })
+      .expect(201);
+    const academicYearId = (created.body as DataBody<AcademicYearData>).data.id;
+
+    const shrunk = await request(app.getHttpServer())
+      .patch(`/academic-years/${academicYearId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ endDate: '2034-10-31' })
+      .expect(200);
+    expect(
+      (shrunk.body as DataBody<{ termsRedistributed: boolean }>).data
+        .termsRedistributed,
+    ).toBe(true);
+
+    const termsResponse = await request(app.getHttpServer())
+      .get('/assessments/terms')
+      .query({ academicYearId })
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    const terms = (
+      termsResponse.body as DataBody<(AcademicTermData & { endDate: string })[]>
+    ).data;
+    const lastTerm = [...terms].sort((a, b) => a.ordinal - b.ordinal)[2];
+    expect(lastTerm.endDate.slice(0, 10)).toBe('2034-10-31');
+
+    await request(app.getHttpServer())
+      .patch(`/academic-years/${academicYearId}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ endDate: '2034-01-10' })
+      .expect(400);
+  });
+
   it('rejects a classroom pointing at an academic year outside the coordinator school', async () => {
     await request(app.getHttpServer())
       .post('/classrooms')
