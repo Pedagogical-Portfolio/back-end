@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import {
   StudentRepository,
   type Student,
@@ -39,6 +39,7 @@ export class StudentsService {
       await this.educationNetworkRepository.findBySchoolId(schoolId),
       'Rede de ensino não encontrada',
     );
+    await this.assertRegistrationNumberFree(network.id, dto.registrationNumber);
     const classroom = dto.classroomId
       ? assertFound(
           await this.classroomRepository.findByIdInSchool(
@@ -101,6 +102,19 @@ export class StudentsService {
     const values: Partial<NewStudent> = { ...studentFields };
     if (dto.imageConsentGiven !== undefined) {
       values.imageConsentDate = dto.imageConsentGiven ? new Date() : null;
+    }
+
+    if (dto.registrationNumber) {
+      const current = assertFound(
+        await this.studentRepository.findByIdInSchool(schoolId, id),
+        'Aluno não encontrado',
+      );
+      if (current.registrationNumber !== dto.registrationNumber) {
+        await this.assertRegistrationNumberFree(
+          current.networkId,
+          dto.registrationNumber,
+        );
+      }
     }
 
     const targetClassroom = classroomId
@@ -229,9 +243,47 @@ export class StudentsService {
       'Aluno não encontrado',
     );
 
-    return assertFound(
-      await this.studentRepository.toggleStatus(id, status),
-      'Aluno não encontrado',
+    // Inativar encerra a matrícula vigente (decisão do usuário): o aluno sai da chamada e da avaliação e o
+    // histórico fica. Reativar não rematricula; a coordenação escolhe a turma pelo Editar.
+    return this.transactionManager.run(async (tx) => {
+      const student = assertFound(
+        await this.studentRepository
+          .withTransaction(tx)
+          .toggleStatus(id, status),
+        'Aluno não encontrado',
+      );
+      if (status === 'inactive') {
+        const enrollmentRepository =
+          this.enrollmentRepository.withTransaction(tx);
+        const activeEnrollments =
+          await enrollmentRepository.findActiveForStudentsInSchool(schoolId, [
+            id,
+          ]);
+        const now = new Date();
+        for (const enrollment of activeEnrollments) {
+          await enrollmentRepository.update(enrollment.id, {
+            status: 'inactive',
+            endDate: now,
+          });
+        }
+      }
+      return student;
+    });
+  }
+
+  private async assertRegistrationNumberFree(
+    networkId: string,
+    registrationNumber: string | undefined,
+  ): Promise<void> {
+    if (!registrationNumber) return;
+    const inUse = await this.studentRepository.findRegistrationNumbersInUse(
+      networkId,
+      [registrationNumber],
     );
+    if (inUse.length > 0) {
+      throw new ConflictException(
+        `A matrícula ${registrationNumber} já pertence a outro aluno da rede.`,
+      );
+    }
   }
 }

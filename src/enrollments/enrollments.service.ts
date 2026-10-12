@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import {
   EnrollmentRepository,
   type Enrollment,
@@ -34,6 +34,8 @@ export class EnrollmentsService {
       ),
       'Turma não encontrada',
     );
+
+    await this.assertNoOtherActiveEnrollment(schoolId, student.id);
 
     return this.enrollmentRepository.createInSchool(schoolId, {
       studentId: student.id,
@@ -75,10 +77,13 @@ export class EnrollmentsService {
     id: string,
     status: string,
   ): Promise<Enrollment> {
-    assertFound(
+    const enrollment = assertFound(
       await this.enrollmentRepository.findByIdInSchool(schoolId, id),
       'Matrícula não encontrada',
     );
+    if (status === 'active' && enrollment.status !== 'active') {
+      await this.assertNoOtherActiveEnrollment(schoolId, enrollment.studentId);
+    }
 
     // Encerrar grava até quando o aluno ficou na turma; reativar volta a matrícula para vigente.
     return assertFound(
@@ -87,6 +92,25 @@ export class EnrollmentsService {
         endDate: status === 'inactive' ? new Date() : null,
       }),
       'Matrícula não encontrada',
+    );
+  }
+
+  // Uma matrícula vigente por aluno: duas fariam o aluno aparecer em duas turmas, com chamada nas duas.
+  private async assertNoOtherActiveEnrollment(
+    schoolId: string,
+    studentId: string,
+  ): Promise<void> {
+    const [active] =
+      await this.enrollmentRepository.findActiveForStudentsInSchool(schoolId, [
+        studentId,
+      ]);
+    if (!active) return;
+    const classroom = await this.classroomRepository.findByIdInSchool(
+      schoolId,
+      active.classroomId,
+    );
+    throw new ConflictException(
+      `O aluno já está matriculado na turma ${classroom?.name ?? 'atual'}. Para trocar de turma, use Editar no cadastro do aluno.`,
     );
   }
 }

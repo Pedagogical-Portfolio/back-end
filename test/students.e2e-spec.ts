@@ -465,5 +465,117 @@ describe('Students (e2e)', () => {
         .expect(200);
       expect((await enrollmentsOf(student.id))[0].end_date).toBeNull();
     });
+
+    it('refuses a second active enrollment, pointing to Editar', async () => {
+      const student = await createStudentIn(
+        originClassroomId,
+        'Aluno Duas Turmas E2E',
+      );
+
+      const response = await request(app.getHttpServer())
+        .post('/enrollments')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          studentId: student.id,
+          classroomId: targetClassroomId,
+          startDate: '2026-03-01',
+        })
+        .expect(409);
+      expect((response.body as ErrorBody).error.code).toBe('CONFLICT');
+      expect(await enrollmentsOf(student.id)).toHaveLength(1);
+    });
+
+    it('refuses to reactivate an ended enrollment while another one is active', async () => {
+      const student = await createStudentIn(
+        originClassroomId,
+        'Aluno Reativar E2E',
+      );
+      await client`
+        insert into attendance_records (school_id, classroom_id, student_id, date, recorded_by_id)
+        values (${schoolId}, ${originClassroomId}, ${student.id}, '2026-03-03', ${coordinatorId})
+      `;
+      await request(app.getHttpServer())
+        .patch(`/students/${student.id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ classroomId: targetClassroomId })
+        .expect(200);
+      const [ended] = await client<{ id: string }[]>`
+        select id from enrollments
+        where student_id = ${student.id} and status = 'inactive'
+      `;
+
+      await request(app.getHttpServer())
+        .patch(`/enrollments/${ended.id}/status`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ status: 'active' })
+        .expect(409);
+    });
+
+    it('ends the active enrollment when the student is deactivated', async () => {
+      const student = await createStudentIn(
+        originClassroomId,
+        'Aluno Inativado E2E',
+      );
+
+      await request(app.getHttpServer())
+        .patch(`/students/${student.id}/status`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ status: 'inactive' })
+        .expect(200);
+
+      const [enrollment] = await enrollmentsOf(student.id);
+      expect(enrollment.status).toBe('inactive');
+      expect(enrollment.end_date).not.toBeNull();
+    });
+
+    async function create(name: string, registrationNumber?: string) {
+      return request(app.getHttpServer())
+        .post('/students')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name, dateOfBirth: '2021-03-10', registrationNumber });
+    }
+
+    it('saves it on manual registration and refuses a number already used in the network', async () => {
+      const number = `E2E-${Date.now()}`;
+      const first = await create('Aluno Com Matrícula E2E', number);
+      expect(first.status).toBe(201);
+      expect(
+        (first.body as DataBody<{ registrationNumber: string }>).data
+          .registrationNumber,
+      ).toBe(number);
+
+      const duplicate = await create('Outro Aluno Mesma Matrícula E2E', number);
+      expect(duplicate.status).toBe(409);
+      expect((duplicate.body as ErrorBody).error.code).toBe('CONFLICT');
+    });
+
+    it('lets the number be added later on edit, keeping the student own number valid', async () => {
+      const number = `E2E-EDIT-${Date.now()}`;
+      const created = await create('Aluno Sem Matrícula E2E');
+      const { id } = (created.body as DataBody<StudentData>).data;
+
+      await request(app.getHttpServer())
+        .patch(`/students/${id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ registrationNumber: number })
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .patch(`/students/${id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          name: 'Aluno Com Matrícula Depois E2E',
+          registrationNumber: number,
+        })
+        .expect(200);
+
+      const other = await create('Aluno Disputa E2E');
+      const otherId = (other.body as DataBody<StudentData>).data.id;
+      await request(app.getHttpServer())
+        .patch(`/students/${otherId}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ registrationNumber: number })
+        .expect(409);
+    });
   });
 });
