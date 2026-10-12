@@ -249,6 +249,38 @@ describe('Support (e2e)', () => {
         .expect(404);
     });
 
+    it('deactivates another support account, but never your own', async () => {
+      const email = `suporte-status-e2e-${Date.now()}@plataforma.dev`;
+      const created = await request(app.getHttpServer())
+        .post('/support/accounts')
+        .set('Authorization', `Bearer ${supportToken}`)
+        .send({ name: 'Suporte Saindo', email, phone: '(11) 98765-3333' })
+        .expect(201);
+      const { id } = (created.body as DataBody<{ id: string }>).data;
+
+      try {
+        const response = await request(app.getHttpServer())
+          .patch(`/support/accounts/${id}/status`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ status: 'inactive' })
+          .expect(200);
+        expect(
+          (response.body as DataBody<{ status: string }>).data.status,
+        ).toBe('inactive');
+
+        const [self] = await client<{ id: string }[]>`
+          select id from users where email = ${SUPPORT_EMAIL}
+        `;
+        await request(app.getHttpServer())
+          .patch(`/support/accounts/${self.id}/status`)
+          .set('Authorization', `Bearer ${supportToken}`)
+          .send({ status: 'inactive' })
+          .expect(400);
+      } finally {
+        await client`delete from users where id = ${id}`;
+      }
+    });
+
     it('edits a support account', async () => {
       const email = `suporte-edit-e2e-${Date.now()}@plataforma.dev`;
       const created = await request(app.getHttpServer())

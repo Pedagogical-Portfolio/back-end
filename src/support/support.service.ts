@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   AuditLogRepository,
   type AuditLog,
@@ -86,6 +90,29 @@ export class SupportService {
     }
     return toPublicSupportAccount(
       await updateAccountDetails(this.userRepository, id, dto),
+    );
+  }
+
+  // Nunca a própria conta: o Suporte não pode se trancar fora do sistema.
+  async toggleSupportAccountStatus(
+    currentUserId: string,
+    id: string,
+    status: 'active' | 'inactive',
+  ): Promise<PublicSupportAccount> {
+    const existing = await this.userRepository.findById(id);
+    if (!existing || existing.role !== 'support') {
+      throw new NotFoundException('Conta de Suporte não encontrada');
+    }
+    if (status === 'inactive' && id === currentUserId) {
+      throw new BadRequestException(
+        'Você não pode inativar a sua própria conta.',
+      );
+    }
+    return toPublicSupportAccount(
+      assertFound(
+        await this.userRepository.toggleStatus(id, status),
+        'Conta de Suporte não encontrada',
+      ),
     );
   }
 

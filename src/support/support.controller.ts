@@ -20,6 +20,9 @@ import { ListErrorLogsQueryDto } from './dto/list-error-logs-query.dto';
 import { ToggleErrorLogStatusDto } from './dto/toggle-error-log-status.dto';
 import { CreateSupportAccountDto } from './dto/create-support-account.dto';
 import { UpdateAccountDto } from '../common/dto/update-account.dto';
+import { ToggleStatusDto } from '../common/dto/toggle-status.dto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 
 @ApiTags('Support')
 @ApiBearerAuth()
@@ -45,6 +48,21 @@ export class SupportController {
   @Patch('accounts/:id')
   updateAccount(@Param('id') id: string, @Body() dto: UpdateAccountDto) {
     return this.supportService.updateSupportAccount(id, dto);
+  }
+
+  @ApiOperation({ summary: 'Ativa ou desativa uma conta de Suporte' })
+  @Audit('User.toggleSupportAccountStatus', 'User')
+  @Patch('accounts/:id/status')
+  toggleAccountStatus(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() dto: ToggleStatusDto,
+  ) {
+    return this.supportService.toggleSupportAccountStatus(
+      user.userId,
+      id,
+      dto.status,
+    );
   }
 
   @ApiOperation({ summary: 'Lista as contas de Suporte' })
