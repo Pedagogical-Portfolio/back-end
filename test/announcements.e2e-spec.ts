@@ -323,4 +323,88 @@ describe('Announcements + MyAnnouncements (e2e)', () => {
       .set('Authorization', `Bearer ${guardianToken}`)
       .expect(404);
   });
+
+  describe('withdrawing a published announcement', () => {
+    async function publish(token: string, title: string) {
+      const response = await request(app.getHttpServer())
+        .post('/announcements')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ title, body: 'Texto com erro', classroomId })
+        .expect(201);
+      return (response.body as DataBody<AnnouncementData>).data;
+    }
+
+    it('lets the author withdraw it, after which teachers and guardians no longer see it', async () => {
+      const announcement = await publish(teacherToken, 'Aviso com data errada');
+
+      await request(app.getHttpServer())
+        .patch(`/announcements/${announcement.id}/withdraw`)
+        .set('Authorization', `Bearer ${teacherToken}`)
+        .expect(200);
+
+      const teacherList = await request(app.getHttpServer())
+        .get('/announcements')
+        .set('Authorization', `Bearer ${teacherToken}`)
+        .expect(200);
+      expect(
+        (teacherList.body as DataBody<AnnouncementData[]>).data.some(
+          (item) => item.id === announcement.id,
+        ),
+      ).toBe(false);
+
+      await request(app.getHttpServer())
+        .get(`/announcements/${announcement.id}`)
+        .set('Authorization', `Bearer ${teacherToken}`)
+        .expect(404);
+
+      const guardianList = await request(app.getHttpServer())
+        .get('/my-announcements')
+        .set('Authorization', `Bearer ${guardianToken}`)
+        .expect(200);
+      expect(
+        (guardianList.body as DataBody<AnnouncementData[]>).data.some(
+          (item) => item.id === announcement.id,
+        ),
+      ).toBe(false);
+      await request(app.getHttpServer())
+        .get(`/my-announcements/${announcement.id}`)
+        .set('Authorization', `Bearer ${guardianToken}`)
+        .expect(404);
+    });
+
+    it('keeps it in the coordinator list, marked as withdrawn', async () => {
+      const announcement = await publish(
+        teacherToken,
+        'Aviso retirado visível à coordenação',
+      );
+      await request(app.getHttpServer())
+        .patch(`/announcements/${announcement.id}/withdraw`)
+        .set('Authorization', `Bearer ${coordinatorToken}`)
+        .expect(200);
+
+      const list = await request(app.getHttpServer())
+        .get('/announcements')
+        .query({ pageSize: 100 })
+        .set('Authorization', `Bearer ${coordinatorToken}`)
+        .expect(200);
+      const found = (
+        list.body as DataBody<(AnnouncementData & { status: string })[]>
+      ).data.find((item) => item.id === announcement.id);
+      expect(found?.status).toBe('inactive');
+    });
+
+    it("does not let a teacher withdraw someone else's announcement", async () => {
+      const response = await request(app.getHttpServer())
+        .post('/announcements')
+        .set('Authorization', `Bearer ${coordinatorToken}`)
+        .send({ title: 'Aviso da coordenação', body: 'Texto' })
+        .expect(201);
+      const announcement = (response.body as DataBody<AnnouncementData>).data;
+
+      await request(app.getHttpServer())
+        .patch(`/announcements/${announcement.id}/withdraw`)
+        .set('Authorization', `Bearer ${teacherToken}`)
+        .expect(403);
+    });
+  });
 });

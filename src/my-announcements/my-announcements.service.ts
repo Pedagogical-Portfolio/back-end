@@ -105,7 +105,10 @@ export class MyAnnouncementsService {
   ): Promise<boolean> {
     const { schoolIds, classroomIds } =
       await this.getVisibilityContext(guardianId);
-    if (!schoolIds.includes(announcement.schoolId)) {
+    if (
+      announcement.status !== 'active' ||
+      !schoolIds.includes(announcement.schoolId)
+    ) {
       return false;
     }
     return (

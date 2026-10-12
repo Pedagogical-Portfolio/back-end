@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -43,6 +44,20 @@ export class AnnouncementsController {
   }
 
   // Declarada antes de ':id' para não ser capturada como id.
+  @ApiOperation({
+    summary:
+      'Retira um comunicado publicado (Coordenador: qualquer um da escola; Professor: só os próprios)',
+  })
+  @Audit('Announcement.withdraw', 'Announcement')
+  @Patch(':id/withdraw')
+  withdraw(
+    @CurrentSchoolId() schoolId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    return this.announcementsService.withdraw(schoolId, user, id);
+  }
+
   @ApiOperation({
     summary:
       'Prévia de quantos responsáveis serão notificados, antes de publicar',

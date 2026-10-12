@@ -49,7 +49,11 @@ export class AnnouncementRepository extends TenantScopedRepository<
         : isNull(announcements.classroomId);
     return this.findMany({
       ...params,
-      where: and(eq(announcements.schoolId, schoolId), visibility),
+      where: and(
+        eq(announcements.schoolId, schoolId),
+        eq(announcements.status, 'active'),
+        visibility,
+      ),
     });
   }
 
@@ -77,7 +81,10 @@ export class AnnouncementRepository extends TenantScopedRepository<
         : [];
     return this.findMany({
       ...params,
-      where: or(...schoolWideConditions, ...classroomConditions),
+      where: and(
+        eq(announcements.status, 'active'),
+        or(...schoolWideConditions, ...classroomConditions),
+      ),
     });
   }
 }

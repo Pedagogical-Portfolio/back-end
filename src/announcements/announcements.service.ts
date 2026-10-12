@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   AnnouncementRepository,
   type Announcement,
@@ -209,6 +214,10 @@ export class AnnouncementsService {
       'Comunicado não encontrado',
     );
 
+    if (user.role === 'teacher' && announcement.status !== 'active') {
+      throw new NotFoundException('Comunicado não encontrado');
+    }
+
     if (user.role === 'teacher' && announcement.classroomId !== null) {
       assertFound(
         await this.teacherAssignmentRepository.findActiveForTeacherAndClassroom(
@@ -221,6 +230,30 @@ export class AnnouncementsService {
     }
 
     return announcement;
+  }
+
+  // Retirar é definitivo (decisão do usuário: sem edição); o comunicado some para quem lê e fica na auditoria.
+  async withdraw(
+    schoolId: string,
+    user: AuthenticatedUser,
+    id: string,
+  ): Promise<Announcement> {
+    const announcement = assertFound(
+      await this.announcementRepository.findByIdInSchool(schoolId, id),
+      'Comunicado não encontrado',
+    );
+    if (user.role === 'teacher' && announcement.authorId !== user.userId) {
+      throw new ForbiddenException(
+        'Só quem publicou pode retirar o comunicado.',
+      );
+    }
+    if (announcement.status !== 'active') {
+      return announcement;
+    }
+    return assertFound(
+      await this.announcementRepository.update(id, { status: 'inactive' }),
+      'Comunicado não encontrado',
+    );
   }
 
   async getReadReceiptPanel(
