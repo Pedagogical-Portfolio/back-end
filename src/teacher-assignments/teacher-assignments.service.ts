@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   TeacherAssignmentRepository,
   type TeacherAssignment,
@@ -42,6 +46,8 @@ export class TeacherAssignmentsService {
       'Turma não encontrada',
     );
 
+    await this.assertNotAssignedYet(schoolId, teacher.id, classroom.id);
+
     const created = await this.teacherAssignmentRepository.createInSchool(
       schoolId,
       { teacherId: teacher.id, classroomId: classroom.id },
@@ -79,10 +85,17 @@ export class TeacherAssignmentsService {
     id: string,
     status: string,
   ): Promise<TeacherAssignment> {
-    assertFound(
+    const assignment = assertFound(
       await this.teacherAssignmentRepository.findByIdInSchool(schoolId, id),
       'Vínculo professor-turma não encontrado',
     );
+    if (status === 'active' && assignment.status !== 'active') {
+      await this.assertNotAssignedYet(
+        schoolId,
+        assignment.teacherId,
+        assignment.classroomId,
+      );
+    }
 
     const updated = assertFound(
       await this.teacherAssignmentRepository.toggleStatus(id, status),
@@ -106,5 +119,21 @@ export class TeacherAssignmentsService {
     }
 
     return updated;
+  }
+
+  private async assertNotAssignedYet(
+    schoolId: string,
+    teacherId: string,
+    classroomId: string,
+  ): Promise<void> {
+    const existing =
+      await this.teacherAssignmentRepository.findActiveForTeacherAndClassroom(
+        schoolId,
+        teacherId,
+        classroomId,
+      );
+    if (existing) {
+      throw new ConflictException('Este professor já está nesta turma.');
+    }
   }
 }

@@ -189,4 +189,73 @@ describe('TeacherAssignment + Enrollment + MyClassrooms (e2e)', () => {
       .send({ teacherId: coordinatorUserId, classroomId })
       .expect(404);
   });
+
+  it('refuses assigning the same teacher twice to a classroom, including by reactivating an old link', async () => {
+    const academicYearId = await createAcademicYear();
+    const classroomId = await createClassroom(
+      academicYearId,
+      'Turma Sem Duplicar E2E',
+    );
+    const teacherId = await getTeacherUserId();
+
+    const first = await request(app.getHttpServer())
+      .post('/teacher-assignments')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ teacherId, classroomId })
+      .expect(201);
+    const firstId = (first.body as DataBody<IdResource>).data.id;
+
+    await request(app.getHttpServer())
+      .post('/teacher-assignments')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ teacherId, classroomId })
+      .expect(409);
+
+    await request(app.getHttpServer())
+      .patch(`/teacher-assignments/${firstId}/status`)
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ status: 'inactive' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .post('/teacher-assignments')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ teacherId, classroomId })
+      .expect(201);
+    await request(app.getHttpServer())
+      .patch(`/teacher-assignments/${firstId}/status`)
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ status: 'active' })
+      .expect(409);
+  });
+
+  it('hides an inactivated classroom from the teacher list', async () => {
+    const academicYearId = await createAcademicYear();
+    const classroomId = await createClassroom(
+      academicYearId,
+      'Turma Inativada E2E',
+    );
+    const teacherId = await getTeacherUserId();
+    await request(app.getHttpServer())
+      .post('/teacher-assignments')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ teacherId, classroomId })
+      .expect(201);
+
+    await request(app.getHttpServer())
+      .patch(`/classrooms/${classroomId}/status`)
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ status: 'inactive' })
+      .expect(200);
+
+    const response = await request(app.getHttpServer())
+      .get('/my-classrooms')
+      .query({ pageSize: 100 })
+      .set('Authorization', `Bearer ${teacherToken}`)
+      .expect(200);
+    expect(
+      (response.body as DataBody<IdResource[]>).data.some(
+        (classroom) => classroom.id === classroomId,
+      ),
+    ).toBe(false);
+  });
 });
