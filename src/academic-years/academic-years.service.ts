@@ -18,6 +18,7 @@ import { generateAcademicTerms } from '../common/utils/generate-academic-terms.u
 import { CreateAcademicYearDto } from './dto/create-academic-year.dto';
 import { UpdateAcademicYearDto } from './dto/update-academic-year.dto';
 import { UpdateAcademicYearTermsDto } from './dto/update-academic-year-terms.dto';
+import { assertCurrentSchoolYear } from '../common/utils/current-school-year.util';
 
 @Injectable()
 export class AcademicYearsService {
@@ -109,6 +110,9 @@ export class AcademicYearsService {
     const startDate = new Date(dto.startDate);
     const endDate = new Date(dto.endDate);
     assertYearRange(startDate, endDate);
+    // O término pode passar para o ano seguinte (ano letivo de abril a fevereiro); o início não.
+    assertCurrentSchoolYear(dto.year);
+    assertCurrentSchoolYear(Number(dto.startDate.slice(0, 4)));
 
     const { academicYear: created, terms } = await this.transactionManager.run(
       async (tx) => {
@@ -172,6 +176,8 @@ export class AcademicYearsService {
     const current = await this.findOne(schoolId, id);
     const values: Partial<NewAcademicYear> = {};
     if (dto.year !== undefined) {
+      // Corrigir datas de um ano antigo pode; trocar o ano dele para outro que não o corrente, não.
+      if (dto.year !== current.year) assertCurrentSchoolYear(dto.year);
       values.year = dto.year;
     }
     if (dto.startDate !== undefined) {

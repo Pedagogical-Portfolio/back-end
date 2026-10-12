@@ -4,6 +4,8 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { validationExceptionFactory } from '../src/common/validation-exception.factory';
+import { TEST_YEAR, quietWindow } from './school-year';
+import postgres from 'postgres';
 
 const SEEDED_COORDINATOR_EMAIL = 'coordenador@escola-piloto.dev';
 const SEEDED_COORDINATOR_PASSWORD = 'coordinator123';
@@ -76,10 +78,10 @@ describe('Academic structure (e2e): AcademicYear + Classroom', () => {
     const createResponse = await request(app.getHttpServer())
       .post('/academic-years')
       .set('Authorization', `Bearer ${token}`)
-      .send({ year: 2027, startDate: '2027-02-01', endDate: '2027-12-15' })
+      .send({ year: TEST_YEAR, ...quietWindow() })
       .expect(201);
     const created = (createResponse.body as DataBody<AcademicYearData>).data;
-    expect(created.year).toBe(2027);
+    expect(created.year).toBe(TEST_YEAR);
     expect(created.status).toBe('active');
 
     const listResponse = await request(app.getHttpServer())
@@ -94,7 +96,7 @@ describe('Academic structure (e2e): AcademicYear + Classroom', () => {
     const createResponse = await request(app.getHttpServer())
       .post('/academic-years')
       .set('Authorization', `Bearer ${token}`)
-      .send({ year: 2030, startDate: '2030-02-01', endDate: '2030-12-15' })
+      .send({ year: TEST_YEAR, ...quietWindow() })
       .expect(201);
     const academicYear = (createResponse.body as DataBody<AcademicYearData>)
       .data;
@@ -115,17 +117,21 @@ describe('Academic structure (e2e): AcademicYear + Classroom', () => {
   });
 
   it('redistributes the terms when the academic year shrinks, and rejects an inverted period', async () => {
+    const window = quietWindow();
+    const shrunkEndDate = window.endDate.endsWith('06-15')
+      ? `${TEST_YEAR}-05-31`
+      : `${TEST_YEAR}-11-30`;
     const created = await request(app.getHttpServer())
       .post('/academic-years')
       .set('Authorization', `Bearer ${token}`)
-      .send({ year: 2034, startDate: '2034-02-01', endDate: '2034-12-15' })
+      .send({ year: TEST_YEAR, ...quietWindow() })
       .expect(201);
     const academicYearId = (created.body as DataBody<AcademicYearData>).data.id;
 
     const shrunk = await request(app.getHttpServer())
       .patch(`/academic-years/${academicYearId}`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ endDate: '2034-10-31' })
+      .send({ endDate: shrunkEndDate })
       .expect(200);
     expect(
       (shrunk.body as DataBody<{ termsRedistributed: boolean }>).data
@@ -141,13 +147,47 @@ describe('Academic structure (e2e): AcademicYear + Classroom', () => {
       termsResponse.body as DataBody<(AcademicTermData & { endDate: string })[]>
     ).data;
     const lastTerm = [...terms].sort((a, b) => a.ordinal - b.ordinal)[2];
-    expect(lastTerm.endDate.slice(0, 10)).toBe('2034-10-31');
+    expect(lastTerm.endDate.slice(0, 10)).toBe(shrunkEndDate);
 
     await request(app.getHttpServer())
       .patch(`/academic-years/${academicYearId}`)
       .set('Authorization', `Bearer ${token}`)
-      .send({ endDate: '2034-01-10' })
+      .send({ endDate: `${TEST_YEAR}-01-01` })
       .expect(400);
+  });
+
+  it('only registers academic years and classrooms in the current year', async () => {
+    await request(app.getHttpServer())
+      .post('/academic-years')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        year: TEST_YEAR + 1,
+        startDate: `${TEST_YEAR + 1}-02-01`,
+        endDate: `${TEST_YEAR + 1}-12-15`,
+      })
+      .expect(400);
+
+    const client = postgres(process.env.DATABASE_URL!);
+    try {
+      const [coordinator] = await client<{ school_id: string }[]>`
+        select school_id from users where email = 'coordenador@escola-piloto.dev'
+      `;
+      const [oldYear] = await client<{ id: string }[]>`
+        insert into academic_years (school_id, year, start_date, end_date, status)
+        values (${coordinator.school_id}, ${TEST_YEAR - 1}, ${`${TEST_YEAR - 1}-02-01`},
+                ${`${TEST_YEAR - 1}-12-15`}, 'inactive')
+        returning id
+      `;
+      const response = await request(app.getHttpServer())
+        .post('/classrooms')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ name: 'Turma Ano Passado E2E', academicYearId: oldYear.id })
+        .expect(400);
+      expect((response.body as ErrorBody).error.code).toBe('VALIDATION_ERROR');
+      await client`delete from academic_years where id = ${oldYear.id}`;
+    } finally {
+      await client.end();
+    }
   });
 
   it('rejects a classroom pointing at an academic year outside the coordinator school', async () => {
@@ -165,7 +205,7 @@ describe('Academic structure (e2e): AcademicYear + Classroom', () => {
     const yearResponse = await request(app.getHttpServer())
       .post('/academic-years')
       .set('Authorization', `Bearer ${token}`)
-      .send({ year: 2028, startDate: '2028-02-01', endDate: '2028-12-15' })
+      .send({ year: TEST_YEAR, ...quietWindow() })
       .expect(201);
     const academicYear = (yearResponse.body as DataBody<AcademicYearData>).data;
 
@@ -208,7 +248,7 @@ describe('Academic structure (e2e): AcademicYear + Classroom', () => {
     const response = await request(app.getHttpServer())
       .post('/academic-years')
       .set('Authorization', `Bearer ${teacherToken}`)
-      .send({ year: 2029, startDate: '2029-02-01', endDate: '2029-12-15' })
+      .send({ year: TEST_YEAR, ...quietWindow() })
       .expect(403);
     expect((response.body as ErrorBody).error.code).toBeDefined();
   });

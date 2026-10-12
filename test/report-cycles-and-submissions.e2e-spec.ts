@@ -5,6 +5,7 @@ import { App } from 'supertest/types';
 import postgres from 'postgres';
 import { AppModule } from '../src/app.module';
 import { validationExceptionFactory } from '../src/common/validation-exception.factory';
+import { TEST_YEAR } from './school-year';
 
 const COORDINATOR_EMAIL = 'coordenador@escola-piloto.dev';
 const COORDINATOR_PASSWORD = 'coordinator123';
@@ -146,9 +147,9 @@ describe('Report cycles and submissions (e2e)', () => {
       .post('/academic-years')
       .set('Authorization', `Bearer ${coordinatorToken}`)
       .send({
-        year: 4000 + (Math.floor(Date.now() / 1000) % 1000),
-        startDate: '2026-02-01',
-        endDate: '2026-12-15',
+        year: TEST_YEAR,
+        startDate: `${TEST_YEAR}-02-01`,
+        endDate: `${TEST_YEAR}-12-15`,
       })
       .expect(201);
     academicYearId = (academicYearResponse.body as DataBody<{ id: string }>)

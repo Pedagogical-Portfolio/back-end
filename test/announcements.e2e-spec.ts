@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { validationExceptionFactory } from '../src/common/validation-exception.factory';
+import { TEST_YEAR, quietWindow } from './school-year';
 
 const COORDINATOR_EMAIL = 'coordenador@escola-piloto.dev';
 const COORDINATOR_PASSWORD = 'coordinator123';
@@ -77,7 +78,7 @@ describe('Announcements + MyAnnouncements (e2e)', () => {
     const yearResponse = await request(app.getHttpServer())
       .post('/academic-years')
       .set('Authorization', `Bearer ${coordinatorToken}`)
-      .send({ year: 2032, startDate: '2032-02-01', endDate: '2032-12-15' })
+      .send({ year: TEST_YEAR, ...quietWindow() })
       .expect(201);
     const academicYearId = (yearResponse.body as DataBody<IdResource>).data.id;
 
@@ -111,7 +112,7 @@ describe('Announcements + MyAnnouncements (e2e)', () => {
     await request(app.getHttpServer())
       .post('/enrollments')
       .set('Authorization', `Bearer ${coordinatorToken}`)
-      .send({ studentId, classroomId, startDate: '2032-02-01' })
+      .send({ studentId, classroomId, startDate: quietWindow().startDate })
       .expect(201);
 
     const guardianMe = await request(app.getHttpServer())
@@ -146,7 +147,7 @@ describe('Announcements + MyAnnouncements (e2e)', () => {
     const otherYear = await request(app.getHttpServer())
       .post('/academic-years')
       .set('Authorization', `Bearer ${coordinatorToken}`)
-      .send({ year: 2033, startDate: '2033-02-01', endDate: '2033-12-15' })
+      .send({ year: TEST_YEAR, ...quietWindow() })
       .expect(201);
     const otherClassroom = await request(app.getHttpServer())
       .post('/classrooms')
@@ -239,7 +240,7 @@ describe('Announcements + MyAnnouncements (e2e)', () => {
     const otherYear = await request(app.getHttpServer())
       .post('/academic-years')
       .set('Authorization', `Bearer ${coordinatorToken}`)
-      .send({ year: 2034, startDate: '2034-02-01', endDate: '2034-12-15' })
+      .send({ year: TEST_YEAR, ...quietWindow() })
       .expect(201);
     const otherClassroom = await request(app.getHttpServer())
       .post('/classrooms')

@@ -10,6 +10,7 @@ import { ListQueryDto } from '../common/dto/list-query.dto';
 import { assertFound } from '../common/utils/assert-found.util';
 import { CreateClassroomDto } from './dto/create-classroom.dto';
 import { UpdateClassroomDto } from './dto/update-classroom.dto';
+import { assertCurrentSchoolYear } from '../common/utils/current-school-year.util';
 
 @Injectable()
 export class ClassroomsService {
@@ -26,6 +27,7 @@ export class ClassroomsService {
       ),
       'Ciclo letivo não encontrado',
     );
+    assertCurrentSchoolYear(academicYear.year);
 
     return this.classroomRepository.createInSchool(schoolId, {
       name: dto.name,
@@ -73,6 +75,7 @@ export class ClassroomsService {
         ),
         'Ciclo letivo não encontrado',
       );
+      assertCurrentSchoolYear(academicYear.year);
       values.academicYearId = academicYear.id;
     }
 

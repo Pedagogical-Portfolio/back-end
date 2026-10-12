@@ -11,6 +11,7 @@ import type { ClassroomRepository } from '../database/repositories/classroom.rep
 import type { AcademicYearRepository } from '../database/repositories/academicYear.repository';
 import type { EnrollmentRepository } from '../database/repositories/enrollment.repository';
 import type { TransactionManager } from '../database/transaction-manager';
+import { currentSchoolYear } from '../common/utils/current-school-year.util';
 
 const SCHOOL_ID = 'school-1';
 const XLSX_MIME =
@@ -47,7 +48,7 @@ function buildService(
     .mockResolvedValue({ id: 'new-classroom-1', name: 'Turma nova' });
   const findAcademicYearByIdInSchool = jest
     .fn()
-    .mockResolvedValue({ id: 'year-1' });
+    .mockResolvedValue({ id: 'year-1', year: currentSchoolYear() });
 
   const studentRepository = {
     findRegistrationNumbersInUse,

@@ -5,7 +5,9 @@ import type { AcademicTermRepository } from '../database/repositories/academicTe
 import type { CalendarEventsService } from '../calendar-events/calendar-events.service';
 import type { ReportCyclesService } from '../report-cycles/report-cycles.service';
 import type { TransactionManager } from '../database/transaction-manager';
+import { currentSchoolYear } from '../common/utils/current-school-year.util';
 
+const CURRENT_YEAR = currentSchoolYear();
 const SCHOOL_ID = 'school-1';
 const USER_ID = 'coordinator-1';
 
@@ -187,9 +189,9 @@ describe('AcademicYearsService.create', () => {
   it('deactivates any other academic year left active in the school', async () => {
     const created = {
       id: 'ay-2',
-      year: 2027,
-      startDate: new Date('2027-02-01'),
-      endDate: new Date('2027-12-15'),
+      year: CURRENT_YEAR,
+      startDate: new Date(`${CURRENT_YEAR}-02-01`),
+      endDate: new Date(`${CURRENT_YEAR}-12-15`),
     };
     const { service, academicYearRepository } = buildService({
       academicYearRepository: {
@@ -198,9 +200,9 @@ describe('AcademicYearsService.create', () => {
     });
 
     await service.create(SCHOOL_ID, USER_ID, {
-      year: 2027,
-      startDate: '2027-02-01',
-      endDate: '2027-12-15',
+      year: CURRENT_YEAR,
+      startDate: `${CURRENT_YEAR}-02-01`,
+      endDate: `${CURRENT_YEAR}-12-15`,
     });
 
     expect(

@@ -19,6 +19,7 @@ import {
   cellText,
 } from '../common/utils/xlsx-import.util';
 import { ConfirmImportDto } from './dto/confirm-import.dto';
+import { assertCurrentSchoolYear } from '../common/utils/current-school-year.util';
 
 export type { ImportRowError };
 
@@ -147,6 +148,7 @@ export class StudentImportService {
           ),
           'Ciclo letivo não encontrado',
         );
+        assertCurrentSchoolYear(academicYear.year);
         const classroom = await classroomRepository.createInSchool(schoolId, {
           name: dto.newClassroom.name,
           academicYearId: academicYear.id,

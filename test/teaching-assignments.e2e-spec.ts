@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { validationExceptionFactory } from '../src/common/validation-exception.factory';
+import { TEST_YEAR, quietWindow } from './school-year';
 
 const COORDINATOR_EMAIL = 'coordenador@escola-piloto.dev';
 const COORDINATOR_PASSWORD = 'coordinator123';
@@ -67,7 +68,7 @@ describe('TeacherAssignment + Enrollment + MyClassrooms (e2e)', () => {
     const response = await request(app.getHttpServer())
       .post('/academic-years')
       .set('Authorization', `Bearer ${coordinatorToken}`)
-      .send({ year: 2030, startDate: '2030-02-01', endDate: '2030-12-15' })
+      .send({ year: TEST_YEAR, ...quietWindow() })
       .expect(201);
     return (response.body as DataBody<IdResource>).data.id;
   }
@@ -126,7 +127,7 @@ describe('TeacherAssignment + Enrollment + MyClassrooms (e2e)', () => {
       .send({
         studentId,
         classroomId: assignedClassroomId,
-        startDate: '2030-02-01',
+        startDate: quietWindow().startDate,
       })
       .expect(201);
 
@@ -139,7 +140,7 @@ describe('TeacherAssignment + Enrollment + MyClassrooms (e2e)', () => {
     const assignedClassroom = (
       myClassrooms as (IdResource & { academicYear: { year: number } | null })[]
     ).find((classroom) => classroom.id === assignedClassroomId);
-    expect(assignedClassroom?.academicYear?.year).toBe(2030);
+    expect(assignedClassroom?.academicYear?.year).toBe(TEST_YEAR);
     expect(
       myClassrooms.some((classroom) => classroom.id === otherClassroomId),
     ).toBe(false);

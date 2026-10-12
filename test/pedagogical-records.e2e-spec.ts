@@ -5,6 +5,7 @@ import { App } from 'supertest/types';
 import postgres from 'postgres';
 import { AppModule } from '../src/app.module';
 import { validationExceptionFactory } from '../src/common/validation-exception.factory';
+import { TEST_YEAR, quietWindow } from './school-year';
 
 const COORDINATOR_EMAIL = 'coordenador@escola-piloto.dev';
 const COORDINATOR_PASSWORD = 'coordinator123';
@@ -94,7 +95,7 @@ describe('PedagogicalRecords (e2e)', () => {
     const yearResponse = await request(app.getHttpServer())
       .post('/academic-years')
       .set('Authorization', `Bearer ${coordinatorToken}`)
-      .send({ year: 2031, startDate: '2031-02-01', endDate: '2031-12-15' })
+      .send({ year: TEST_YEAR, ...quietWindow() })
       .expect(201);
     const academicYearId = (yearResponse.body as DataBody<IdResource>).data.id;
 
@@ -131,7 +132,7 @@ describe('PedagogicalRecords (e2e)', () => {
     await request(app.getHttpServer())
       .post('/enrollments')
       .set('Authorization', `Bearer ${coordinatorToken}`)
-      .send({ studentId, classroomId, startDate: '2031-02-01' })
+      .send({ studentId, classroomId, startDate: quietWindow().startDate })
       .expect(201);
   });
 
@@ -257,7 +258,7 @@ describe('PedagogicalRecords (e2e)', () => {
       .send({
         studentId: secondStudentId,
         classroomId,
-        startDate: '2031-02-01',
+        startDate: quietWindow().startDate,
       })
       .expect(201);
 
@@ -320,7 +321,7 @@ describe('PedagogicalRecords (e2e)', () => {
       .send({
         studentId: noConsentStudentId,
         classroomId,
-        startDate: '2031-02-01',
+        startDate: quietWindow().startDate,
       })
       .expect(201);
 
@@ -360,7 +361,7 @@ describe('PedagogicalRecords (e2e)', () => {
       .send({
         studentId: consentedStudentId,
         classroomId,
-        startDate: '2031-02-01',
+        startDate: quietWindow().startDate,
       })
       .expect(201);
 
