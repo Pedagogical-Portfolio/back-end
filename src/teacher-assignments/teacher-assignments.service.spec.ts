@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { NotFoundException } from '@nestjs/common';
 import { TeacherAssignmentsService } from './teacher-assignments.service';
 import type { TeacherAssignmentRepository } from '../database/repositories/teacherAssignment.repository';
@@ -35,6 +36,7 @@ function buildService(
       classroomId: CLASSROOM.id,
     }),
     toggleStatus: jest.fn(),
+    findActiveForTeacherAndClassroom: jest.fn().mockResolvedValue(undefined),
     ...overrides.teacherAssignmentRepository,
   } as unknown as TeacherAssignmentRepository;
 
@@ -140,5 +142,27 @@ describe('TeacherAssignmentsService.toggleStatus', () => {
     expect(
       reportCyclesService.backfillForClassroomAssignment,
     ).not.toHaveBeenCalled();
+  });
+});
+
+describe('TeacherAssignmentsService duplicate guard', () => {
+  it('refuses a second active link between the same teacher and classroom', async () => {
+    const createInSchool = jest.fn();
+    const { service } = buildService({
+      teacherAssignmentRepository: {
+        createInSchool,
+        findActiveForTeacherAndClassroom: jest
+          .fn()
+          .mockResolvedValue({ id: 'ta-existing' }),
+      },
+    });
+
+    await expect(
+      service.create(SCHOOL_ID, {
+        teacherId: TEACHER.id,
+        classroomId: CLASSROOM.id,
+      }),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(createInSchool).not.toHaveBeenCalled();
   });
 });
