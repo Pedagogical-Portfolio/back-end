@@ -169,14 +169,16 @@ describe('Staff (e2e)', () => {
   it('blocks changing role away from teacher while there is an active classroom assignment', async () => {
     const teacher = await createTeacher();
 
-    const classroomsResponse = await request(app.getHttpServer())
-      .get('/classrooms')
-      .set('Authorization', `Bearer ${coordinatorToken}`)
-      .query({ pageSize: 1 })
-      .expect(200);
-    const classroom = (classroomsResponse.body as DataBody<{ id: string }[]>)
-      .data[0];
-    expect(classroom).toBeDefined();
+    // Turma própria e vazia: uma turma tem um professor só, e as do seed já têm.
+    const [classroom] = await client<{ id: string }[]>`
+      insert into classrooms (name, academic_year_id, school_id)
+      select 'Turma Troca de Perfil E2E', ay.id, ay.school_id
+      from academic_years ay
+      join users u on u.school_id = ay.school_id
+      where u.email = ${COORDINATOR_EMAIL}
+      limit 1
+      returning id
+    `;
 
     const assignmentResponse = await request(app.getHttpServer())
       .post('/teacher-assignments')

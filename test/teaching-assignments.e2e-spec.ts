@@ -292,4 +292,57 @@ describe('TeacherAssignment + Enrollment + MyClassrooms (e2e)', () => {
     expect(ids).toEqual(expect.arrayContaining([firstId, secondId]));
     expect(ids).not.toContain(thirdId);
   });
+
+  it('keeps one teacher per classroom: another teacher only after ending the current link', async () => {
+    const academicYearId = await createAcademicYear();
+    const classroomId = await createClassroom(
+      academicYearId,
+      'Turma Um Professor E2E',
+    );
+    const teacherId = await getTeacherUserId();
+    const other = await request(app.getHttpServer())
+      .post('/teachers')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({
+        name: 'Segunda Professora',
+        email: `segunda-prof-e2e-${Date.now()}@escola-piloto.dev`,
+        phone: '(11) 98765-6666',
+      })
+      .expect(201);
+    const otherTeacherId = (other.body as DataBody<IdResource>).data.id;
+
+    const first = await request(app.getHttpServer())
+      .post('/teacher-assignments/batch')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ teacherId, classroomIds: [classroomId] })
+      .expect(201);
+    const firstId = (first.body as DataBody<IdResource[]>).data[0].id;
+
+    const refused = await request(app.getHttpServer())
+      .post('/teacher-assignments/batch')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ teacherId: otherTeacherId, classroomIds: [classroomId] })
+      .expect(409);
+    expect(
+      (refused.body as { error: { message: string } }).error.message,
+    ).toContain('já tem professor');
+
+    await request(app.getHttpServer())
+      .patch(`/teacher-assignments/${firstId}/status`)
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ status: 'inactive' })
+      .expect(200);
+    await request(app.getHttpServer())
+      .post('/teacher-assignments/batch')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ teacherId: otherTeacherId, classroomIds: [classroomId] })
+      .expect(201);
+
+    // Com a turma de volta ocupada, reativar o vínculo antigo também é recusado.
+    await request(app.getHttpServer())
+      .patch(`/teacher-assignments/${firstId}/status`)
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ status: 'active' })
+      .expect(409);
+  });
 });

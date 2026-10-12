@@ -36,7 +36,7 @@ function buildService(
       classroomId: CLASSROOM.id,
     }),
     toggleStatus: jest.fn(),
-    findActiveForTeacherAndClassroom: jest.fn().mockResolvedValue(undefined),
+    findActiveForClassrooms: jest.fn().mockResolvedValue([]),
     ...overrides.teacherAssignmentRepository,
   } as unknown as TeacherAssignmentRepository;
 
@@ -145,15 +145,15 @@ describe('TeacherAssignmentsService.toggleStatus', () => {
   });
 });
 
-describe('TeacherAssignmentsService duplicate guard', () => {
+describe('TeacherAssignmentsService one teacher per classroom', () => {
   it('refuses a second active link between the same teacher and classroom', async () => {
     const createInSchool = jest.fn();
     const { service } = buildService({
       teacherAssignmentRepository: {
         createInSchool,
-        findActiveForTeacherAndClassroom: jest
+        findActiveForClassrooms: jest
           .fn()
-          .mockResolvedValue({ id: 'ta-existing' }),
+          .mockResolvedValue([{ id: 'ta-existing', teacherId: TEACHER.id }]),
       },
     });
 
@@ -163,6 +163,32 @@ describe('TeacherAssignmentsService duplicate guard', () => {
         classroomId: CLASSROOM.id,
       }),
     ).rejects.toBeInstanceOf(ConflictException);
+    expect(createInSchool).not.toHaveBeenCalled();
+  });
+
+  it('refuses a classroom that already has another teacher, naming who it is', async () => {
+    const createInSchool = jest.fn();
+    const { service } = buildService({
+      teacherAssignmentRepository: {
+        createInSchool,
+        findActiveForClassrooms: jest
+          .fn()
+          .mockResolvedValue([{ id: 'ta-other', teacherId: 'teacher-2' }]),
+      },
+      userRepository: {
+        findById: jest
+          .fn()
+          .mockResolvedValueOnce(TEACHER)
+          .mockResolvedValueOnce({ id: 'teacher-2', name: 'Camila Rodrigues' }),
+      },
+    });
+
+    await expect(
+      service.create(SCHOOL_ID, {
+        teacherId: TEACHER.id,
+        classroomId: CLASSROOM.id,
+      }),
+    ).rejects.toThrow('Esta turma já tem professor: Camila Rodrigues');
     expect(createInSchool).not.toHaveBeenCalled();
   });
 });

@@ -145,24 +145,33 @@ export class TeacherAssignmentsService {
     return updated;
   }
 
+  // Uma turma tem um professor só (decisão do usuário): para trocar, encerra-se a atribuição atual.
   private async assertNotAssignedYet(
     schoolId: string,
     teacherId: string,
     classroomId: string,
     classroomName?: string,
   ): Promise<void> {
-    const existing =
-      await this.teacherAssignmentRepository.findActiveForTeacherAndClassroom(
-        schoolId,
-        teacherId,
+    const [current] =
+      await this.teacherAssignmentRepository.findActiveForClassrooms(schoolId, [
         classroomId,
-      );
-    if (existing) {
+      ]);
+    if (!current) return;
+    const classroomLabel = classroomName
+      ? `A turma ${classroomName}`
+      : 'Esta turma';
+    if (current.teacherId === teacherId) {
       throw new ConflictException(
         classroomName
           ? `Este professor já está na turma ${classroomName}.`
           : 'Este professor já está nesta turma.',
       );
     }
+    const currentTeacher = await this.userRepository.findById(
+      current.teacherId,
+    );
+    throw new ConflictException(
+      `${classroomLabel} já tem professor: ${currentTeacher?.name ?? 'outro professor'}. Encerre a atribuição atual para trocar.`,
+    );
   }
 }
