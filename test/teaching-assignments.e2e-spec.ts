@@ -259,4 +259,37 @@ describe('TeacherAssignment + Enrollment + MyClassrooms (e2e)', () => {
       ),
     ).toBe(false);
   });
+
+  it('assigns one teacher to several classrooms at once, all or nothing', async () => {
+    const academicYearId = await createAcademicYear();
+    const firstId = await createClassroom(academicYearId, 'Turma Lote A E2E');
+    const secondId = await createClassroom(academicYearId, 'Turma Lote B E2E');
+    const thirdId = await createClassroom(academicYearId, 'Turma Lote C E2E');
+    const teacherId = await getTeacherUserId();
+
+    const batch = await request(app.getHttpServer())
+      .post('/teacher-assignments/batch')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ teacherId, classroomIds: [firstId, secondId] })
+      .expect(201);
+    expect((batch.body as DataBody<IdResource[]>).data).toHaveLength(2);
+
+    // Uma turma repetida no lote recusa o lote inteiro: a turma C não pode ficar atribuída sozinha.
+    await request(app.getHttpServer())
+      .post('/teacher-assignments/batch')
+      .set('Authorization', `Bearer ${coordinatorToken}`)
+      .send({ teacherId, classroomIds: [thirdId, firstId] })
+      .expect(409);
+
+    const myClassrooms = await request(app.getHttpServer())
+      .get('/my-classrooms')
+      .query({ pageSize: 100 })
+      .set('Authorization', `Bearer ${teacherToken}`)
+      .expect(200);
+    const ids = (myClassrooms.body as DataBody<IdResource[]>).data.map(
+      (classroom) => classroom.id,
+    );
+    expect(ids).toEqual(expect.arrayContaining([firstId, secondId]));
+    expect(ids).not.toContain(thirdId);
+  });
 });

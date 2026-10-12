@@ -8,12 +8,16 @@ import {
   type TeacherAssignment,
 } from '../database/repositories/teacherAssignment.repository';
 import { UserRepository } from '../database/repositories/user.repository';
-import { ClassroomRepository } from '../database/repositories/classroom.repository';
+import {
+  ClassroomRepository,
+  type Classroom,
+} from '../database/repositories/classroom.repository';
 import { PaginatedResult } from '../database/repositories/drizzle.repository';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { assertFound } from '../common/utils/assert-found.util';
 import { ReportCyclesService } from '../report-cycles/report-cycles.service';
 import { CreateTeacherAssignmentDto } from './dto/create-teacher-assignment.dto';
+import { CreateTeacherAssignmentBatchDto } from './dto/create-teacher-assignment-batch.dto';
 
 @Injectable()
 export class TeacherAssignmentsService {
@@ -28,6 +32,18 @@ export class TeacherAssignmentsService {
     schoolId: string,
     dto: CreateTeacherAssignmentDto,
   ): Promise<TeacherAssignment> {
+    const [created] = await this.createMany(schoolId, {
+      teacherId: dto.teacherId,
+      classroomIds: [dto.classroomId],
+    });
+    return created;
+  }
+
+  // Várias turmas de uma vez: confere tudo antes de criar a primeira, para nunca atribuir só uma parte.
+  async createMany(
+    schoolId: string,
+    dto: CreateTeacherAssignmentBatchDto,
+  ): Promise<TeacherAssignment[]> {
     // users não é tenant-scoped: a checagem manual de escola é a exceção deliberada.
     const teacher = await this.userRepository.findById(dto.teacherId);
     if (
@@ -38,29 +54,37 @@ export class TeacherAssignmentsService {
       throw new NotFoundException('Professor não encontrado nesta escola');
     }
 
-    const classroom = assertFound(
-      await this.classroomRepository.findByIdInSchool(
+    const classrooms: Classroom[] = [];
+    for (const classroomId of dto.classroomIds) {
+      const classroom = assertFound(
+        await this.classroomRepository.findByIdInSchool(schoolId, classroomId),
+        'Turma não encontrada',
+      );
+      await this.assertNotAssignedYet(
         schoolId,
-        dto.classroomId,
-      ),
-      'Turma não encontrada',
-    );
+        teacher.id,
+        classroom.id,
+        classroom.name,
+      );
+      classrooms.push(classroom);
+    }
 
-    await this.assertNotAssignedYet(schoolId, teacher.id, classroom.id);
-
-    const created = await this.teacherAssignmentRepository.createInSchool(
-      schoolId,
-      { teacherId: teacher.id, classroomId: classroom.id },
-    );
-
-    // Sem isso, a entrega só apareceria quando alguém salvasse as etapas de novo.
-    await this.reportCyclesService.backfillForClassroomAssignment(
-      schoolId,
-      classroom.academicYearId,
-      classroom.id,
-      teacher.id,
-    );
-
+    const created: TeacherAssignment[] = [];
+    for (const classroom of classrooms) {
+      created.push(
+        await this.teacherAssignmentRepository.createInSchool(schoolId, {
+          teacherId: teacher.id,
+          classroomId: classroom.id,
+        }),
+      );
+      // Sem isso, a entrega só apareceria quando alguém salvasse as etapas de novo.
+      await this.reportCyclesService.backfillForClassroomAssignment(
+        schoolId,
+        classroom.academicYearId,
+        classroom.id,
+        teacher.id,
+      );
+    }
     return created;
   }
 
@@ -125,6 +149,7 @@ export class TeacherAssignmentsService {
     schoolId: string,
     teacherId: string,
     classroomId: string,
+    classroomName?: string,
   ): Promise<void> {
     const existing =
       await this.teacherAssignmentRepository.findActiveForTeacherAndClassroom(
@@ -133,7 +158,11 @@ export class TeacherAssignmentsService {
         classroomId,
       );
     if (existing) {
-      throw new ConflictException('Este professor já está nesta turma.');
+      throw new ConflictException(
+        classroomName
+          ? `Este professor já está na turma ${classroomName}.`
+          : 'Este professor já está nesta turma.',
+      );
     }
   }
 }

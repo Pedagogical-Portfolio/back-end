@@ -18,6 +18,7 @@ import { ToggleStatusDto } from '../common/dto/toggle-status.dto';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { TeacherAssignmentsService } from './teacher-assignments.service';
 import { CreateTeacherAssignmentDto } from './dto/create-teacher-assignment.dto';
+import { CreateTeacherAssignmentBatchDto } from './dto/create-teacher-assignment-batch.dto';
 
 @ApiTags('Teacher Assignments')
 @ApiBearerAuth()
@@ -37,6 +38,16 @@ export class TeacherAssignmentsController {
     @Body() dto: CreateTeacherAssignmentDto,
   ) {
     return this.teacherAssignmentsService.create(schoolId, dto);
+  }
+
+  @ApiOperation({ summary: 'Vincula um professor a várias turmas de uma vez' })
+  @Audit('TeacherAssignment.create', 'TeacherAssignment')
+  @Post('batch')
+  createMany(
+    @CurrentSchoolId() schoolId: string,
+    @Body() dto: CreateTeacherAssignmentBatchDto,
+  ) {
+    return this.teacherAssignmentsService.createMany(schoolId, dto);
   }
 
   @ApiOperation({ summary: 'Lista os vínculos professor-turma da escola' })
