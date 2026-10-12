@@ -133,7 +133,7 @@ export class CalendarEventsService {
     );
     const withClassrooms = await this.attachClassrooms(schoolId, events);
 
-    if (user.role === 'coordinator' || user.role === 'principal') {
+    if (user.role !== 'teacher') {
       return withClassrooms;
     }
 

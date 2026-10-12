@@ -516,6 +516,29 @@ describe('CalendarEventsService.findManyForStaff', () => {
     expect(result).toHaveLength(3);
   });
 
+  it('shows the pedagogue every event too, since they follow all classrooms', async () => {
+    const { service } = buildService({
+      calendarEventRepository: {
+        findManyInRange: jest
+          .fn()
+          .mockResolvedValue([
+            schoolEvent,
+            otherClassroomEvent,
+            hiddenFromTeachersEvent,
+          ]),
+      },
+    });
+
+    const result = await service.findManyForStaff(
+      SCHOOL_ID,
+      { ...coordinator, role: 'pedagogue' },
+      '2026-06-01',
+      '2026-06-30',
+    );
+
+    expect(result).toHaveLength(3);
+  });
+
   it('only shows the teacher school-wide events and events for their own classrooms', async () => {
     const { service } = buildService({
       calendarEventRepository: {

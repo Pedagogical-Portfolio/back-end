@@ -246,6 +246,20 @@ describe('Pedagogues (e2e)', () => {
         .expect(403);
     });
 
+    it('reads the school calendar shown in its menu, but cannot create events', async () => {
+      await request(app.getHttpServer())
+        .get('/calendar-events')
+        .query({ from: '2026-01-01', to: '2026-12-31' })
+        .set('Authorization', `Bearer ${pedagogueToken}`)
+        .expect(200);
+
+      await request(app.getHttpServer())
+        .post('/calendar-events')
+        .set('Authorization', `Bearer ${pedagogueToken}`)
+        .send({ title: 'Evento indevido' })
+        .expect(403);
+    });
+
     it('cannot edit or close a report cycle (stays exclusive to the principal)', async () => {
       const response = await request(app.getHttpServer())
         .patch('/report-cycles/any')

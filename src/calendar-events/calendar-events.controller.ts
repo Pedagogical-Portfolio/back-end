@@ -33,6 +33,8 @@ export class CalendarEventsController {
   @ApiOperation({
     summary: 'Lista os eventos visíveis para o usuário num intervalo de datas',
   })
+  // Pedagogo acompanha todas as turmas: lê o calendário inteiro, sem criar nem editar.
+  @Roles('teacher', 'coordinator', 'principal', 'pedagogue')
   @Get()
   findAll(
     @CurrentSchoolId() schoolId: string,
@@ -48,6 +50,7 @@ export class CalendarEventsController {
   }
 
   @ApiOperation({ summary: 'Busca um evento pelo id' })
+  @Roles('teacher', 'coordinator', 'principal', 'pedagogue')
   @Get(':id')
   findOne(
     @CurrentSchoolId() schoolId: string,
