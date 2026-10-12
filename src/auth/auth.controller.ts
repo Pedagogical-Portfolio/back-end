@@ -2,7 +2,15 @@ import { Body, Controller, Get, Patch, Post, UseGuards } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ThrottleByAccount } from '../common/throttling/account-throttler';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AuthService, type TokenPair } from './auth.service';
+import {
+  AuthService,
+  type CurrentProfile,
+  type TokenPair,
+} from './auth.service';
+import { UpdateOwnProfileDto } from './dto/update-own-profile.dto';
+import { RolesGuard } from './guards/roles.guard';
+import { Roles } from './decorators/roles.decorator';
+import { Audit } from '../common/decorators/audit.decorator';
 import { LoginDto } from './dto/login.dto';
 import { RefreshTokenDto } from './dto/refresh-token.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -37,10 +45,22 @@ export class AuthController {
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)
   @Get('me')
-  me(
-    @CurrentUser() user: AuthenticatedUser,
-  ): Promise<AuthenticatedUser & { name: string }> {
+  me(@CurrentUser() user: AuthenticatedUser): Promise<CurrentProfile> {
     return this.authService.currentProfile(user);
+  }
+
+  // Equipe edita o próprio nome e telefone; o Responsável tem a própria tela de perfil.
+  @ApiOperation({ summary: 'Altera o nome e o telefone do próprio usuário' })
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('teacher', 'coordinator', 'principal', 'pedagogue', 'support')
+  @Audit('User.updateOwnProfile', 'User')
+  @Patch('me')
+  updateMe(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateOwnProfileDto,
+  ): Promise<CurrentProfile> {
+    return this.authService.updateOwnProfile(user, dto);
   }
 
   @ApiOperation({ summary: 'Troca a senha do usuário autenticado' })

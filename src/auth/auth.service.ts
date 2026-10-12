@@ -16,6 +16,29 @@ import type {
   AuthenticatedUser,
 } from './types/authenticated-user.type';
 import type { ChangePasswordDto } from './dto/change-password.dto';
+import type { UpdateOwnProfileDto } from './dto/update-own-profile.dto';
+import { updateAccountDetails } from '../common/utils/update-account-details.util';
+
+// `id` repete o userId para a auditoria identificar a conta alterada.
+export type CurrentProfile = AuthenticatedUser & {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+};
+
+function toCurrentProfile(
+  user: AuthenticatedUser,
+  record: User,
+): CurrentProfile {
+  return {
+    ...user,
+    id: record.id,
+    name: record.name,
+    email: record.email,
+    phone: record.phone,
+  };
+}
 
 export interface TokenPair {
   accessToken: string;
@@ -65,12 +88,25 @@ export class AuthService {
     return this.issueTokens(user);
   }
 
-  async currentProfile(
-    user: AuthenticatedUser,
-  ): Promise<AuthenticatedUser & { name: string }> {
+  async currentProfile(user: AuthenticatedUser): Promise<CurrentProfile> {
     const record = await this.userRepository.findById(user.userId);
     if (!record) throw new UnauthorizedException('Usuário não encontrado');
-    return { ...user, name: record.name };
+    return toCurrentProfile(user, record);
+  }
+
+  async updateOwnProfile(
+    user: AuthenticatedUser,
+    dto: UpdateOwnProfileDto,
+  ): Promise<CurrentProfile> {
+    const updated = await updateAccountDetails(
+      this.userRepository,
+      user.userId,
+      {
+        name: dto.name,
+        phone: dto.phone,
+      },
+    );
+    return toCurrentProfile(user, updated);
   }
 
   async issueTokens(user: User): Promise<TokenPair> {
