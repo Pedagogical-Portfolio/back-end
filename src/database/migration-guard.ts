@@ -30,7 +30,7 @@ export function selectPendingMigrations(
     .map((entry) => entry.tag);
 }
 
-// Em produção o backend não sobe com migration pendente: o deploy falha com o nome dela, em vez de ir ao ar respondendo 500.
+// O backend não sobe com migration pendente (produção e desenvolvimento): falha com o nome dela, em vez de responder 500.
 export async function findPendingMigrations(
   client: postgres.Sql,
   entries: MigrationJournalEntry[],

@@ -15,7 +15,8 @@ import {
 } from './database/migration-guard';
 
 async function assertDatabaseIsMigrated(): Promise<void> {
-  if (process.env.NODE_ENV !== 'production') return;
+  // Também em desenvolvimento: banco local sem migration dá 500 só na tela que usa a parte nova.
+  if (process.env.NODE_ENV === 'test') return;
   const client = postgres(process.env.DATABASE_URL ?? '', {
     max: 1,
     prepare: false,
@@ -24,7 +25,7 @@ async function assertDatabaseIsMigrated(): Promise<void> {
   await client.end();
   if (pending.length > 0) {
     console.error(
-      `Migrations pendentes no banco: ${pending.join(', ')}. Aplique com "npx drizzle-kit migrate" antes do deploy (OPERATIONS.md).`,
+      `Migrations pendentes no banco: ${pending.join(', ')}. Aplique com "npm run db:migrate" (em produção, antes do deploy: OPERATIONS.md).`,
     );
     process.exit(1);
   }
