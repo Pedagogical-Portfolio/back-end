@@ -266,22 +266,28 @@ describe('AssessmentsService.saveEntries', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('rejects saving to a term that has already ended', async () => {
+  it('accepts filling a term that has already ended, to carry over past assessments', async () => {
     const { service } = buildService({
       academicTermRepository: {
         findByIdInSchool: jest.fn().mockResolvedValue({
           ...OPEN_TERM,
+          startDate: new Date(Date.now() - 100 * DAY_MS),
           endDate: new Date(Date.now() - 10 * DAY_MS),
         }),
       },
     });
 
-    await expect(
-      service.saveEntries(SCHOOL_ID, teacher(), CLASSROOM_ID, {
+    const result = await service.saveEntries(
+      SCHOOL_ID,
+      teacher(),
+      CLASSROOM_ID,
+      {
         termId: TERM_ID,
         entries: [{ studentId: 's1', actionId: 'a1', situation: 'C' }],
-      }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+      },
+    );
+
+    expect(result).toHaveLength(1);
   });
 
   it('upserts the cells with the term and the author who filled them', async () => {

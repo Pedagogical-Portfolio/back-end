@@ -136,19 +136,12 @@ export class AssessmentsService {
     );
   }
 
-  // A etapa só aceita lançamento dentro do próprio período; visualizar continua liberado.
-  private assertTermIsOpen(term: AcademicTerm): void {
-    const today = todayDateString();
+  // Etapa futura ainda não aceita lançamento; etapa encerrada aceita, para registrar o que foi avaliado em outro sistema (decisão do usuário).
+  private assertTermHasStarted(term: AcademicTerm): void {
     const startDate = term.startDate.toISOString().slice(0, 10);
-    const endDate = term.endDate.toISOString().slice(0, 10);
-    if (today < startDate) {
+    if (todayDateString() < startDate) {
       throw new BadRequestException(
         `${term.label} ainda não começou — abre em ${startDate}.`,
-      );
-    }
-    if (today > endDate) {
-      throw new BadRequestException(
-        `${term.label} já foi encerrada em ${endDate}.`,
       );
     }
   }
@@ -234,7 +227,7 @@ export class AssessmentsService {
       await this.academicTermRepository.findByIdInSchool(schoolId, dto.termId),
       'Etapa não encontrada',
     );
-    this.assertTermIsOpen(term);
+    this.assertTermHasStarted(term);
 
     const activeEnrollments =
       await this.enrollmentRepository.findActiveByClassroom(
