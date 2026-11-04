@@ -1,31 +1,27 @@
 import { NotFoundException } from '@nestjs/common';
 import { SchoolsService } from './schools.service';
-import { DEFAULT_NETWORK_NAME } from '../database/seed-data/reference-data';
+import { ASSESSMENT_ACTIONS_SEED } from '../database/seed-data/assessment-actions.seed-data';
 import type {
   SchoolRepository,
   School,
 } from '../database/repositories/school.repository';
 import type { EducationNetworkRepository } from '../database/repositories/educationNetwork.repository';
+import type { AssessmentActionRepository } from '../database/repositories/assessmentAction.repository';
 import type { TransactionManager } from '../database/transaction-manager';
 
 const NETWORK_ID = 'network-1';
 
 function buildService(
   overrides: {
-    findAny?: jest.Mock;
     createNetwork?: jest.Mock;
     create?: jest.Mock;
     toggleStatus?: jest.Mock;
   } = {},
 ) {
-  const findAny =
-    overrides.findAny ??
-    jest.fn().mockResolvedValue({ id: NETWORK_ID, name: 'Rede' });
   const createNetwork =
     overrides.createNetwork ??
-    jest
-      .fn()
-      .mockResolvedValue({ id: 'network-new', name: DEFAULT_NETWORK_NAME });
+    jest.fn().mockResolvedValue({ id: 'network-new', name: 'Escola Nova' });
+  const createActions = jest.fn().mockResolvedValue([]);
   const create =
     overrides.create ??
     jest.fn().mockImplementation((values: Partial<School>) =>
@@ -58,12 +54,14 @@ function buildService(
     schoolRepository as unknown as { withTransaction: jest.Mock }
   ).withTransaction = jest.fn().mockReturnValue(schoolRepository);
   const educationNetworkRepository = {
-    findAny,
     create: createNetwork,
   } as unknown as EducationNetworkRepository;
   (
     educationNetworkRepository as unknown as { withTransaction: jest.Mock }
   ).withTransaction = jest.fn().mockReturnValue(educationNetworkRepository);
+  const assessmentActionRepository = {
+    withTransaction: jest.fn().mockReturnValue({ createMany: createActions }),
+  } as unknown as AssessmentActionRepository;
   const transactionManager = {
     run: jest.fn((work: (tx: unknown) => Promise<unknown>) => work({})),
   } as unknown as TransactionManager;
@@ -72,36 +70,42 @@ function buildService(
     service: new SchoolsService(
       schoolRepository,
       educationNetworkRepository,
+      assessmentActionRepository,
       transactionManager,
     ),
     create,
     createNetwork,
+    createActions,
     toggleStatus,
   };
 }
 
 describe('SchoolsService.create', () => {
-  it('attaches the school to the single existing Education Network automatically', async () => {
+  it('gives every new school its own Education Network, named after it', async () => {
     const { service, create, createNetwork } = buildService();
 
     await service.create({ name: 'Escola Nova', cnpj: '12.345.678/0001-90' });
 
+    expect(createNetwork).toHaveBeenCalledWith({ name: 'Escola Nova' });
     expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ networkId: NETWORK_ID }),
+      expect.objectContaining({ networkId: 'network-new' }),
     );
-    expect(createNetwork).not.toHaveBeenCalled();
   });
 
-  it('creates a default Education Network when none exists yet (fresh environment, no seed)', async () => {
-    const { service, create, createNetwork } = buildService({
-      findAny: jest.fn().mockResolvedValue(undefined),
-    });
+  it('fills the new network with the assessment catalog, or the school could not be assessed', async () => {
+    const { service, createActions } = buildService();
 
     await service.create({ name: 'Escola Nova', cnpj: '12.345.678/0001-90' });
 
-    expect(createNetwork).toHaveBeenCalledWith({ name: DEFAULT_NETWORK_NAME });
-    expect(create).toHaveBeenCalledWith(
-      expect.objectContaining({ networkId: 'network-new' }),
+    const [actions] = createActions.mock.calls[0] as [
+      { networkId: string; displayOrder: number }[],
+    ];
+    expect(actions).toHaveLength(ASSESSMENT_ACTIONS_SEED.length);
+    expect(actions.every((action) => action.networkId === 'network-new')).toBe(
+      true,
+    );
+    expect(actions.map((action) => action.displayOrder)).toEqual(
+      ASSESSMENT_ACTIONS_SEED.map((_action, index) => index + 1),
     );
   });
 });

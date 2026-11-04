@@ -5,6 +5,7 @@ import { App } from 'supertest/types';
 import postgres from 'postgres';
 import { AppModule } from '../src/app.module';
 import { validationExceptionFactory } from '../src/common/validation-exception.factory';
+import { ASSESSMENT_ACTIONS_SEED } from '../src/database/seed-data/assessment-actions.seed-data';
 
 const SUPPORT_EMAIL = 'suporte@plataforma.dev';
 const SUPPORT_PASSWORD = 'support123';
@@ -120,6 +121,80 @@ describe('Schools (e2e)', () => {
     expect((toggleResponse.body as DataBody<SchoolData>).data.status).toBe(
       'inactive',
     );
+  });
+
+  describe('each school with its own Education Network', () => {
+    let isolatedSchool: SchoolData;
+    const brandLine = `Marca da escola piloto ${Date.now()}`;
+
+    beforeAll(async () => {
+      const cnpj = `23.456.${Math.floor(Math.random() * 900 + 100)}/0001-90`;
+      const response = await request(app.getHttpServer())
+        .post('/schools')
+        .set('Authorization', `Bearer ${supportToken}`)
+        .send({ name: 'Escola Isolada E2E', cnpj })
+        .expect(201);
+      isolatedSchool = (response.body as DataBody<SchoolData>).data;
+    });
+
+    afterAll(async () => {
+      await client`delete from schools where id = ${isolatedSchool.id}`;
+    });
+
+    it('creates a separate network, named after the school and without another school identity', async () => {
+      const [network] = await client<
+        { name: string; brandLine: string | null }[]
+      >`
+        select name, brand_line as "brandLine"
+        from education_networks where id = ${isolatedSchool.networkId}
+      `;
+      expect(network).toEqual({ name: 'Escola Isolada E2E', brandLine: null });
+
+      const [shared] = await client<{ total: number }[]>`
+        select count(*)::int as total from schools
+        where network_id = ${isolatedSchool.networkId}
+      `;
+      expect(shared.total).toBe(1);
+    });
+
+    it('gives the new network the assessment catalog', async () => {
+      const [actions] = await client<{ total: number }[]>`
+        select count(*)::int as total from assessment_actions
+        where network_id = ${isolatedSchool.networkId}
+      `;
+      expect(actions.total).toBe(ASSESSMENT_ACTIONS_SEED.length);
+    });
+
+    it('does not change the new school when another school edits its identity', async () => {
+      await request(app.getHttpServer())
+        .patch('/education-network')
+        .set('Authorization', `Bearer ${coordinatorToken}`)
+        .send({ brandLine })
+        .expect(200);
+
+      const [isolatedNetwork] = await client<{ brandLine: string | null }[]>`
+        select brand_line as "brandLine"
+        from education_networks where id = ${isolatedSchool.networkId}
+      `;
+      expect(isolatedNetwork.brandLine).toBeNull();
+    });
+
+    it('leaves no orphan network behind when the school cannot be created', async () => {
+      const [before] = await client<{ total: number }[]>`
+        select count(*)::int as total from education_networks
+      `;
+
+      const response = await request(app.getHttpServer())
+        .post('/schools')
+        .set('Authorization', `Bearer ${supportToken}`)
+        .send({ name: 'Escola Repetida E2E', cnpj: isolatedSchool.cnpj });
+      expect(response.status).toBeGreaterThanOrEqual(400);
+
+      const [after] = await client<{ total: number }[]>`
+        select count(*)::int as total from education_networks
+      `;
+      expect(after.total).toBe(before.total);
+    });
   });
 
   it('rejects a malformed CNPJ', async () => {

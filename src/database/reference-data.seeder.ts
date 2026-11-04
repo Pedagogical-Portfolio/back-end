@@ -17,6 +17,17 @@ export interface ReferenceDataSummary {
   actionsInserted: number;
 }
 
+export function assessmentActionsForNetwork(
+  networkId: string,
+): (typeof assessmentActions.$inferInsert)[] {
+  return ASSESSMENT_ACTIONS_SEED.map((action, index) => ({
+    networkId,
+    experienceField: action.experienceField,
+    text: action.text,
+    displayOrder: index + 1,
+  }));
+}
+
 // Só insere o que falta, nunca apaga nem altera: seguro em produção e para rodar de novo.
 export async function seedReferenceData(
   db: DrizzleDatabase,
@@ -48,14 +59,7 @@ export async function seedReferenceData(
 
     const inserted = await db
       .insert(assessmentActions)
-      .values(
-        ASSESSMENT_ACTIONS_SEED.map((action, index) => ({
-          networkId: network.id,
-          experienceField: action.experienceField,
-          text: action.text,
-          displayOrder: index + 1,
-        })),
-      )
+      .values(assessmentActionsForNetwork(network.id))
       .returning({ id: assessmentActions.id });
     actionsInserted += inserted.length;
   }

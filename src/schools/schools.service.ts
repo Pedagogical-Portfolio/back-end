@@ -1,11 +1,12 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { TransactionManager } from '../database/transaction-manager';
-import { DEFAULT_NETWORK_NAME } from '../database/seed-data/reference-data';
+import { assessmentActionsForNetwork } from '../database/reference-data.seeder';
 import {
   SchoolRepository,
   type School,
 } from '../database/repositories/school.repository';
 import { EducationNetworkRepository } from '../database/repositories/educationNetwork.repository';
+import { AssessmentActionRepository } from '../database/repositories/assessmentAction.repository';
 import {
   PaginatedResult,
   PaginationParams,
@@ -20,19 +21,19 @@ export class SchoolsService {
   constructor(
     private readonly schoolRepository: SchoolRepository,
     private readonly educationNetworkRepository: EducationNetworkRepository,
+    private readonly assessmentActionRepository: AssessmentActionRepository,
     private readonly transactionManager: TransactionManager,
   ) {}
 
   async create(dto: CreateSchoolDto): Promise<School> {
     return this.transactionManager.run(async (tx) => {
-      const educationNetworkRepository =
-        this.educationNetworkRepository.withTransaction(tx);
-      // Piloto: anexa à única rede; num ambiente novo (sem seed) a primeira escola cria uma rede padrão, renomeável depois.
-      const network =
-        (await educationNetworkRepository.findAny()) ??
-        (await educationNetworkRepository.create({
-          name: DEFAULT_NETWORK_NAME,
-        }));
+      // Rede própria por escola: identidade, catálogo de avaliação e matrícula não se misturam entre escolas.
+      const network = await this.educationNetworkRepository
+        .withTransaction(tx)
+        .create({ name: dto.name });
+      await this.assessmentActionRepository
+        .withTransaction(tx)
+        .createMany(assessmentActionsForNetwork(network.id));
 
       return this.schoolRepository.withTransaction(tx).create({
         name: dto.name,

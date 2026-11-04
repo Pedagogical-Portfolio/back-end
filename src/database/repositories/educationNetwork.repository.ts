@@ -30,10 +30,4 @@ export class EducationNetworkRepository extends ActivatableRepository<
       .limit(1);
     return row?.network;
   }
-
-  // O piloto tem uma única rede; revisitar se houver mais de uma.
-  async findAny(): Promise<EducationNetwork | undefined> {
-    const [row] = await this.db.select().from(educationNetworks).limit(1);
-    return row;
-  }
 }
