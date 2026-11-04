@@ -17,10 +17,12 @@ const SCHOOL_ID = 'school-1';
 const XLSX_MIME =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-async function buildSpreadsheet(rows: (string | number)[][]): Promise<Buffer> {
+async function buildSpreadsheet(
+  rows: (string | number | Date)[][],
+): Promise<Buffer> {
   const workbook = new Workbook();
   const sheet = workbook.addWorksheet('Alunos');
-  sheet.addRow(['Nome', 'Matrícula']);
+  sheet.addRow(['Nome', 'Matrícula', 'Data de nascimento']);
   rows.forEach((row) => sheet.addRow(row));
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
@@ -225,7 +227,69 @@ describe('StudentImportService.previewImport', () => {
     expect(result.validRows[0].name.startsWith("'")).toBe(true);
   });
 
-  it('builds a downloadable template with the two expected columns', async () => {
+  it('reads the date of birth typed as text or stored as an Excel date', async () => {
+    const { service } = buildService();
+    const buffer = await buildSpreadsheet([
+      ['Maria Silva', '2026001', '15/03/2021'],
+      ['João Pedro', '2026002', new Date(Date.UTC(2022, 0, 31))],
+      ['Ana Lima', '2026003', '2021-12-01'],
+    ]);
+
+    const result = await service.previewImport(SCHOOL_ID, {
+      buffer,
+      mimeType: XLSX_MIME,
+    });
+
+    expect(result.rowErrors).toEqual([]);
+    expect(result.validRows.map((row) => row.dateOfBirth)).toEqual([
+      '2021-03-15',
+      '2022-01-31',
+      '2021-12-01',
+    ]);
+  });
+
+  it('accepts a row without a date of birth, leaving it out of the preview', async () => {
+    const { service } = buildService();
+    const buffer = await buildSpreadsheet([['Maria Silva', '2026001', '  ']]);
+
+    const result = await service.previewImport(SCHOOL_ID, {
+      buffer,
+      mimeType: XLSX_MIME,
+    });
+
+    expect(result.rowErrors).toEqual([]);
+    expect(result.validRows).toEqual([
+      { name: 'Maria Silva', registrationNumber: '2026001' },
+    ]);
+  });
+
+  it.each([
+    ['an impossible date', '31/02/2021', 'inválida'],
+    ['text that is not a date', 'março de 2021', 'inválida'],
+    ['a date in the future', '01/01/2999', 'futuro'],
+  ])(
+    'reports %s without dropping the other rows',
+    async (_case, value, issue) => {
+      const { service } = buildService();
+      const buffer = await buildSpreadsheet([
+        ['Maria Silva', '2026001', value],
+        ['João Pedro', '2026002', '15/03/2021'],
+      ]);
+
+      const result = await service.previewImport(SCHOOL_ID, {
+        buffer,
+        mimeType: XLSX_MIME,
+      });
+
+      expect(result.totalRows).toBe(2);
+      expect(result.validRows.map((row) => row.name)).toEqual(['João Pedro']);
+      expect(result.rowErrors).toEqual([
+        { field: 'Linha 2', issue: expect.stringContaining(issue) as string },
+      ]);
+    },
+  );
+
+  it('builds a downloadable template whose example rows pass the import itself', async () => {
     const { service } = buildService();
 
     const buffer = await service.buildTemplate();
@@ -235,6 +299,17 @@ describe('StudentImportService.previewImport', () => {
 
     expect(header.getCell(1).value).toBe('Nome');
     expect(header.getCell(2).value).toBe('Matrícula');
+    expect(header.getCell(3).value).toBe('Data de nascimento');
+
+    const result = await service.previewImport(SCHOOL_ID, {
+      buffer,
+      mimeType: XLSX_MIME,
+    });
+    expect(result.rowErrors).toEqual([]);
+    expect(result.validRows.map((row) => row.dateOfBirth)).toEqual([
+      '2021-03-15',
+      '2021-09-02',
+    ]);
   });
 });
 
@@ -256,6 +331,32 @@ describe('StudentImportService.confirmImport', () => {
       }),
     ]);
     expect(enrollCreateMany).not.toHaveBeenCalled();
+  });
+
+  it('saves the reviewed date of birth, and marks a missing one as not informed', async () => {
+    const { service, createMany } = buildService();
+
+    await service.confirmImport(SCHOOL_ID, {
+      students: [
+        {
+          name: 'Maria Silva',
+          registrationNumber: '2026001',
+          dateOfBirth: '2021-03-15',
+        },
+        { name: 'João Pedro', registrationNumber: '2026002' },
+      ],
+    });
+
+    expect(createMany).toHaveBeenCalledWith([
+      expect.objectContaining({
+        registrationNumber: '2026001',
+        dateOfBirth: '2021-03-15',
+      }),
+      expect.objectContaining({
+        registrationNumber: '2026002',
+        dateOfBirth: '1970-01-01',
+      }),
+    ]);
   });
 
   it('enrolls the created students into an existing classroom', async () => {

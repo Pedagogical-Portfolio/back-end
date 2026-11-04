@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsBoolean,
+  IsDateString,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -20,6 +21,11 @@ export class ImportStudentDto {
   @IsString()
   @IsNotEmpty()
   registrationNumber: string;
+
+  @ApiPropertyOptional({ example: '2021-03-15' })
+  @IsOptional()
+  @IsDateString()
+  dateOfBirth?: string;
 }
 
 export class NewClassroomDto {

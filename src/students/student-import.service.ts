@@ -17,6 +17,7 @@ import {
   rowError,
   sanitizeCell,
   cellText,
+  cellDateOnly,
 } from '../common/utils/xlsx-import.util';
 import { ConfirmImportDto } from './dto/confirm-import.dto';
 import { assertCurrentSchoolYear } from '../common/utils/current-school-year.util';
@@ -26,6 +27,11 @@ export type { ImportRowError };
 export interface ImportStudentRow {
   name: string;
   registrationNumber: string;
+  dateOfBirth?: string;
+}
+
+interface ParsedStudentRow extends ImportStudentRow {
+  rowNumber: number;
 }
 
 export interface StudentImportPreview {
@@ -43,6 +49,8 @@ export interface StudentImportConfirmResult {
 // Teto contra arquivo absurdo, com folga larga para uso real.
 const MAX_ROWS = 1000;
 export const MAX_IMPORT_FILE_SIZE_BYTES = 2 * 1024 * 1024;
+// A data de nascimento é NOT NULL e opcional na planilha: o epoch marca "não informado".
+const DATE_OF_BIRTH_NOT_INFORMED = '1970-01-01';
 
 const ACCEPTED_MIME_TYPES = [
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -63,13 +71,20 @@ export class StudentImportService {
   async buildTemplate(): Promise<Buffer> {
     const workbook = new Workbook();
     const sheet = workbook.addWorksheet('Alunos');
+    // Coluna de data como Texto (numFmt '@'): o Excel não reinterpreta o dia como mês.
     sheet.columns = [
       { header: 'Nome', key: 'name', width: 40 },
       { header: 'Matrícula', key: 'registrationNumber', width: 20 },
+      {
+        header: 'Data de nascimento',
+        key: 'dateOfBirth',
+        width: 20,
+        style: { numFmt: '@' },
+      },
     ];
     sheet.getRow(1).font = { bold: true };
-    sheet.addRow(['Maria Silva dos Santos', '2026001']);
-    sheet.addRow(['João Pedro Oliveira', '2026002']);
+    sheet.addRow(['Maria Silva dos Santos', '2026001', '15/03/2021']);
+    sheet.addRow(['João Pedro Oliveira', '2026002', '02/09/2021']);
     const buffer = await workbook.xlsx.writeBuffer();
     return Buffer.from(buffer);
   }
@@ -108,6 +123,7 @@ export class StudentImportService {
       validRows.push({
         name: row.name,
         registrationNumber: row.registrationNumber,
+        ...(row.dateOfBirth && { dateOfBirth: row.dateOfBirth }),
       });
     }
 
@@ -185,8 +201,7 @@ export class StudentImportService {
         dto.students.map((student) => ({
           name: student.name,
           registrationNumber: student.registrationNumber,
-          // Data de nascimento é NOT NULL e não vem na planilha: o epoch marca "não informado".
-          dateOfBirth: '1970-01-01',
+          dateOfBirth: student.dateOfBirth ?? DATE_OF_BIRTH_NOT_INFORMED,
           schoolId,
           networkId: network.id,
         })),
@@ -211,7 +226,7 @@ export class StudentImportService {
 
   private async parseRows(buffer: Buffer): Promise<{
     totalRows: number;
-    rows: { rowNumber: number; name: string; registrationNumber: string }[];
+    rows: ParsedStudentRow[];
     rowErrors: ImportRowError[];
   }> {
     const workbook = new Workbook();
@@ -228,12 +243,9 @@ export class StudentImportService {
       throw new BadRequestException('A planilha está vazia.');
     }
 
-    const rows: {
-      rowNumber: number;
-      name: string;
-      registrationNumber: string;
-    }[] = [];
+    const rows: ParsedStudentRow[] = [];
     const rowErrors: ImportRowError[] = [];
+    const today = new Date().toISOString().slice(0, 10);
     const seenRegistrations = new Map<string, number>();
     let totalRows = 0;
 
@@ -264,7 +276,34 @@ export class StudentImportService {
         return;
       }
       seenRegistrations.set(registrationNumber, rowNumber);
-      rows.push({ rowNumber, name, registrationNumber });
+
+      const dateOfBirthValue = row.getCell(3).value;
+      const dateOfBirth = cellDateOnly(dateOfBirthValue);
+      const isDateBlank =
+        !(dateOfBirthValue instanceof Date) &&
+        cellText(dateOfBirthValue).trim() === '';
+      if (!dateOfBirth && !isDateBlank) {
+        rowErrors.push(
+          rowError(
+            rowNumber,
+            'Data de nascimento inválida: use o formato DD/MM/AAAA.',
+          ),
+        );
+        return;
+      }
+      if (dateOfBirth && dateOfBirth > today) {
+        rowErrors.push(
+          rowError(rowNumber, 'Data de nascimento não pode ser no futuro.'),
+        );
+        return;
+      }
+
+      rows.push({
+        rowNumber,
+        name,
+        registrationNumber,
+        ...(dateOfBirth && { dateOfBirth }),
+      });
     });
 
     if (totalRows === 0) {

@@ -18,7 +18,7 @@ interface DataBody<T> {
 async function buildSpreadsheet(rows: string[][]): Promise<Buffer> {
   const workbook = new Workbook();
   const sheet = workbook.addWorksheet('Alunos');
-  sheet.addRow(['Nome', 'Matrícula']);
+  sheet.addRow(['Nome', 'Matrícula', 'Data de nascimento']);
   rows.forEach((row) => sheet.addRow(row));
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
@@ -78,7 +78,7 @@ describe('Student import (e2e)', () => {
       .attach(
         'file',
         await buildSpreadsheet([
-          ['Ana Importada', registrationNumbers[0]],
+          ['Ana Importada', registrationNumbers[0], '15/03/2021'],
           ['Bruno Importado', registrationNumbers[1]],
         ]),
         {
@@ -118,6 +118,20 @@ describe('Student import (e2e)', () => {
       where s.registration_number in ${client(registrationNumbers)}
     `;
     expect(imported.total).toBe(2);
+
+    const birthDates = await client<
+      { registrationNumber: string; dateOfBirth: string }[]
+    >`
+      select registration_number as "registrationNumber",
+             to_char(date_of_birth, 'YYYY-MM-DD') as "dateOfBirth"
+      from students
+      where registration_number in ${client(registrationNumbers)}
+      order by registration_number
+    `;
+    expect(birthDates.map((student) => student.dateOfBirth)).toEqual([
+      '2021-03-15',
+      '1970-01-01',
+    ]);
 
     const repeated = await request(server)
       .post('/students/import/preview')
