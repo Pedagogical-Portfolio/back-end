@@ -43,6 +43,7 @@ export class AcademicYearsController {
   }
 
   @ApiOperation({ summary: 'Lista os ciclos letivos da escola' })
+  @Roles('coordinator', 'principal', 'pedagogue')
   @Get()
   findAll(@CurrentSchoolId() schoolId: string, @Query() query: ListQueryDto) {
     return this.academicYearsService.findAll(schoolId, query);

@@ -37,7 +37,7 @@ export class TeachersController {
   }
 
   @ApiOperation({ summary: 'Lista os professores da escola' })
-  @Roles('coordinator', 'pedagogue')
+  @Roles('coordinator', 'principal', 'pedagogue')
   @Get()
   findAll(@CurrentSchoolId() schoolId: string, @Query() query: ListQueryDto) {
     return this.teachersService.findAll(schoolId, query);

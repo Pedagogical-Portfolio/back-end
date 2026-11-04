@@ -228,6 +228,28 @@ describe('Pedagogues (e2e)', () => {
         .expect(200);
     });
 
+    it('lists academic years of its school, to label the report cycles, but cannot change them', async () => {
+      const response = await request(app.getHttpServer())
+        .get('/academic-years')
+        .set('Authorization', `Bearer ${pedagogueToken}`)
+        .expect(200);
+      expect(
+        (response.body as DataBody<unknown[]>).data.length,
+      ).toBeGreaterThan(0);
+
+      await request(app.getHttpServer())
+        .post('/academic-years')
+        .set('Authorization', `Bearer ${pedagogueToken}`)
+        .send({ year: 2099 })
+        .expect(403);
+
+      await request(app.getHttpServer())
+        .patch('/academic-years/any/status')
+        .set('Authorization', `Bearer ${pedagogueToken}`)
+        .send({ status: 'inactive' })
+        .expect(403);
+    });
+
     it('cannot create a classroom or a teacher (stays exclusive to the coordinator)', async () => {
       await request(app.getHttpServer())
         .post('/classrooms')

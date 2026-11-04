@@ -165,4 +165,82 @@ describe('Principals (e2e)', () => {
       await client`delete from users where id = ${id}`;
     }
   });
+
+  describe('Principal access to the data behind Relatórios and Indicadores', () => {
+    let principalToken: string;
+    let principalUserId: string;
+
+    beforeAll(async () => {
+      const email = `diretor-leitura-e2e-${Date.now()}@escola-piloto.dev`;
+      const createResponse = await request(app.getHttpServer())
+        .post('/principals')
+        .set('Authorization', `Bearer ${coordinatorToken}`)
+        .send({ name: 'Diretor Leitor', email, phone: '(11) 98765-2222' })
+        .expect(201);
+      const created = (createResponse.body as DataBody<CreatedPrincipalData>)
+        .data;
+      principalUserId = created.id;
+      principalToken = await login(app, email, created.temporaryPassword);
+    });
+
+    afterAll(async () => {
+      await client`delete from users where id = ${principalUserId}`;
+    });
+
+    it('lists teachers, classrooms and academic years of its school', async () => {
+      const teachersResponse = await request(app.getHttpServer())
+        .get('/teachers')
+        .set('Authorization', `Bearer ${principalToken}`)
+        .expect(200);
+      const teachers = (teachersResponse.body as DataBody<PrincipalData[]>)
+        .data;
+      expect(teachers.length).toBeGreaterThan(0);
+      teachers.forEach((teacher) =>
+        expect(teacher.passwordHash).toBeUndefined(),
+      );
+
+      await request(app.getHttpServer())
+        .get('/classrooms')
+        .set('Authorization', `Bearer ${principalToken}`)
+        .expect(200);
+
+      const yearsResponse = await request(app.getHttpServer())
+        .get('/academic-years')
+        .set('Authorization', `Bearer ${principalToken}`)
+        .expect(200);
+      expect(
+        (yearsResponse.body as DataBody<unknown[]>).data.length,
+      ).toBeGreaterThan(0);
+    });
+
+    it('cannot change teachers or academic years (stays exclusive to the coordinator)', async () => {
+      await request(app.getHttpServer())
+        .post('/teachers')
+        .set('Authorization', `Bearer ${principalToken}`)
+        .send({
+          name: 'X',
+          email: 'x@escola-piloto.dev',
+          phone: '(11) 98765-4321',
+        })
+        .expect(403);
+
+      await request(app.getHttpServer())
+        .patch('/teachers/any/status')
+        .set('Authorization', `Bearer ${principalToken}`)
+        .send({ status: 'inactive' })
+        .expect(403);
+
+      await request(app.getHttpServer())
+        .post('/academic-years')
+        .set('Authorization', `Bearer ${principalToken}`)
+        .send({ year: 2099 })
+        .expect(403);
+
+      await request(app.getHttpServer())
+        .patch('/academic-years/any/status')
+        .set('Authorization', `Bearer ${principalToken}`)
+        .send({ status: 'inactive' })
+        .expect(403);
+    });
+  });
 });
