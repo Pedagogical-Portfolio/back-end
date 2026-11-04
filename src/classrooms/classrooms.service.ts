@@ -25,7 +25,7 @@ export class ClassroomsService {
         schoolId,
         dto.academicYearId,
       ),
-      'Ciclo letivo não encontrado',
+      'Ano letivo não encontrado',
     );
     assertCurrentSchoolYear(academicYear.year);
 
@@ -73,7 +73,7 @@ export class ClassroomsService {
           schoolId,
           dto.academicYearId,
         ),
-        'Ciclo letivo não encontrado',
+        'Ano letivo não encontrado',
       );
       assertCurrentSchoolYear(academicYear.year);
       values.academicYearId = academicYear.id;

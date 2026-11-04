@@ -153,7 +153,7 @@ export class AssessmentsService {
     if (academicYearId) return academicYearId;
     const current = assertFound(
       await this.academicYearRepository.findCurrent(schoolId),
-      'Nenhum ciclo letivo vigente nesta escola',
+      'Nenhum ano letivo vigente nesta escola',
     );
     return current.id;
   }
@@ -314,7 +314,7 @@ export class AssessmentsService {
     const network = assertFound(networkResult, 'Rede de ensino não encontrada');
     const academicYear = assertFound(
       academicYearResult,
-      'Ciclo letivo não encontrado',
+      'Ano letivo não encontrado',
     );
 
     let teacherNames: string[] = [];

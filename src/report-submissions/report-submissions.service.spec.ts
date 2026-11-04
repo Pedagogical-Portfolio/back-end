@@ -119,7 +119,7 @@ describe('ReportSubmissionsService.findMine', () => {
 
     const result = await service.findMine(SCHOOL_ID, 'teacher-1', {});
 
-    expect(result.data[0].reportCycleTitle).toBe('Ciclo de relatório');
+    expect(result.data[0].reportCycleTitle).toBe('Relatório da etapa');
     expect(result.data[0].reportCycleDueDate).toBeNull();
   });
 });

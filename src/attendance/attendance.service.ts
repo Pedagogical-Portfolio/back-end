@@ -196,7 +196,7 @@ export class AttendanceService {
     const yearStart =
       termStarts[0] ??
       toDateOnly(
-        assertFound(academicYear, 'Ciclo letivo não encontrado').startDate,
+        assertFound(academicYear, 'Ano letivo não encontrado').startDate,
       );
     return buildAttendanceEligibility(
       classroomEnrollments,

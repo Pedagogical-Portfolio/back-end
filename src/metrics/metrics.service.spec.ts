@@ -575,7 +575,7 @@ describe('MetricsService', () => {
 
       await expect(
         service.getReportDelivery(SCHOOL_ID, 'missing-cycle', 'teacher'),
-      ).rejects.toThrow('Ciclo de relatório não encontrado');
+      ).rejects.toThrow('Relatório da etapa não encontrado');
     });
   });
 });

@@ -287,7 +287,7 @@ export class CalendarEventsService {
   private assertNotSystemGenerated(event: CalendarEvent): void {
     if (event.sourceType !== 'manual') {
       throw new BadRequestException(
-        'Este evento é gerado automaticamente — edite pela tela de origem (Ciclo de Relatório ou Ciclo Letivo).',
+        'Este evento é gerado automaticamente — edite pela tela de origem (Relatórios ou Anos letivos).',
       );
     }
   }

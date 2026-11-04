@@ -185,7 +185,7 @@ export class ReportSubmissionsService {
       const cycle = cycleById.get(item.reportCycleId);
       return {
         ...item,
-        reportCycleTitle: cycle?.title ?? 'Ciclo de relatório',
+        reportCycleTitle: cycle?.title ?? 'Relatório da etapa',
         reportCycleDueDate: cycle?.dueDate ?? null,
       };
     });
@@ -267,7 +267,7 @@ export class ReportSubmissionsService {
       {
         type: 'report_submission_submitted',
         title: 'Relatório entregue',
-        body: `Um professor entregou o bloco de ${this.typeLabel(updated.type)} do ciclo.`,
+        body: `Um professor entregou o bloco de ${this.typeLabel(updated.type)} da etapa.`,
         entityType: 'ReportSubmission',
         entityId: updated.id,
       },
@@ -328,7 +328,7 @@ export class ReportSubmissionsService {
         type: 'report_submission_approved',
         title: 'Relatório aprovado',
         body: cycle
-          ? `O bloco de ${this.typeLabel(updated.type)} do ciclo "${cycle.title}" foi aprovado.`
+          ? `O bloco de ${this.typeLabel(updated.type)} da etapa "${cycle.title}" foi aprovado.`
           : `Seu bloco de ${this.typeLabel(updated.type)} foi aprovado.`,
         entityType: 'ReportSubmission',
         entityId: updated.id,
@@ -371,7 +371,7 @@ export class ReportSubmissionsService {
         type: 'report_submission_returned',
         title: 'Relatório devolvido',
         body: cycle
-          ? `O bloco de ${this.typeLabel(updated.type)} do ciclo "${cycle.title}" foi devolvido: ${reason}`
+          ? `O bloco de ${this.typeLabel(updated.type)} da etapa "${cycle.title}" foi devolvido: ${reason}`
           : `Seu bloco de ${this.typeLabel(updated.type)} foi devolvido: ${reason}`,
         entityType: 'ReportSubmission',
         entityId: updated.id,

@@ -31,7 +31,7 @@ import { UpdateAcademicYearTermsDto } from './dto/update-academic-year-terms.dto
 export class AcademicYearsController {
   constructor(private readonly academicYearsService: AcademicYearsService) {}
 
-  @ApiOperation({ summary: 'Cria um ciclo letivo' })
+  @ApiOperation({ summary: 'Cria um ano letivo' })
   @Audit('AcademicYear.create', 'AcademicYear')
   @Post()
   create(
@@ -42,20 +42,20 @@ export class AcademicYearsController {
     return this.academicYearsService.create(schoolId, user.userId, dto);
   }
 
-  @ApiOperation({ summary: 'Lista os ciclos letivos da escola' })
+  @ApiOperation({ summary: 'Lista os anos letivos da escola' })
   @Roles('coordinator', 'principal', 'pedagogue')
   @Get()
   findAll(@CurrentSchoolId() schoolId: string, @Query() query: ListQueryDto) {
     return this.academicYearsService.findAll(schoolId, query);
   }
 
-  @ApiOperation({ summary: 'Busca um ciclo letivo pelo id' })
+  @ApiOperation({ summary: 'Busca um ano letivo pelo id' })
   @Get(':id')
   findOne(@CurrentSchoolId() schoolId: string, @Param('id') id: string) {
     return this.academicYearsService.findOne(schoolId, id);
   }
 
-  @ApiOperation({ summary: 'Atualiza um ciclo letivo' })
+  @ApiOperation({ summary: 'Atualiza um ano letivo' })
   @Audit('AcademicYear.update', 'AcademicYear')
   @Patch(':id')
   update(
@@ -68,7 +68,7 @@ export class AcademicYearsController {
   }
 
   @ApiOperation({
-    summary: 'Ajusta as datas das 3 etapas do ciclo letivo, todas de uma vez',
+    summary: 'Ajusta as datas das 3 etapas do ano letivo, todas de uma vez',
   })
   @Audit('AcademicYear.updateTerms', 'AcademicYear')
   @Patch(':id/terms')
@@ -86,7 +86,7 @@ export class AcademicYearsController {
     );
   }
 
-  @ApiOperation({ summary: 'Ativa ou inativa um ciclo letivo' })
+  @ApiOperation({ summary: 'Ativa ou inativa um ano letivo' })
   @Audit('AcademicYear.toggleStatus', 'AcademicYear')
   @Patch(':id/status')
   toggleStatus(

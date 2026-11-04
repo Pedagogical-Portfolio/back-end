@@ -507,7 +507,7 @@ export class MetricsService {
         schoolId,
         reportCycleId,
       ),
-      'Ciclo de relatório não encontrado',
+      'Relatório da etapa não encontrado',
     );
     const isLate = cycle.dueDate.getTime() < Date.now();
 

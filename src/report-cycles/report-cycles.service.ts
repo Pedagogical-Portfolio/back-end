@@ -222,7 +222,7 @@ export class ReportCyclesService {
       await this.syncCalendarEvent(schoolId, cycle, classroomIds);
       await this.notificationsService.notifyMany(schoolId, teacherIds, {
         type: 'report_cycle_created',
-        title: 'Novo ciclo de relatório',
+        title: 'Novo relatório de etapa',
         body: `"${cycle.title}" — prazo até ${new Date(cycle.dueDate).toLocaleDateString('pt-BR')}.`,
         entityType: 'ReportCycle',
         entityId: cycle.id,
@@ -249,7 +249,7 @@ export class ReportCyclesService {
   async findOne(schoolId: string, id: string): Promise<ReportCycle> {
     return assertFound(
       await this.reportCycleRepository.findByIdInSchool(schoolId, id),
-      'Ciclo de relatório não encontrado',
+      'Relatório da etapa não encontrado',
     );
   }
 
@@ -260,11 +260,11 @@ export class ReportCyclesService {
   ): Promise<ReportCycle> {
     assertFound(
       await this.reportCycleRepository.findByIdInSchool(schoolId, id),
-      'Ciclo de relatório não encontrado',
+      'Relatório da etapa não encontrado',
     );
     const updated = assertFound(
       await this.reportCycleRepository.toggleStatus(id, status),
-      'Ciclo de relatório não encontrado',
+      'Relatório da etapa não encontrado',
     );
 
     await this.syncCalendarEvent(
@@ -284,10 +284,12 @@ export class ReportCyclesService {
   ): Promise<ReportCycle> {
     const existing = assertFound(
       await this.reportCycleRepository.findByIdInSchool(schoolId, id),
-      'Ciclo de relatório não encontrado',
+      'Relatório da etapa não encontrado',
     );
     if (existing.status !== 'open') {
-      throw new BadRequestException('Só é possível editar um ciclo aberto.');
+      throw new BadRequestException(
+        'Só é possível editar o relatório de uma etapa aberta.',
+      );
     }
 
     const updated = assertFound(
@@ -295,7 +297,7 @@ export class ReportCyclesService {
         ...(dto.title !== undefined && { title: dto.title }),
         ...(dto.description !== undefined && { description: dto.description }),
       }),
-      'Ciclo de relatório não encontrado',
+      'Relatório da etapa não encontrado',
     );
 
     await this.syncCalendarEvent(

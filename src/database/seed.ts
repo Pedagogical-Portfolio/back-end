@@ -212,7 +212,7 @@ async function seed() {
     schoolId: school.id,
   });
 
-  console.log('Criando ciclos letivos...');
+  console.log('Criando anos letivos...');
 
   const currentYearStart = daysFromNow(-180);
   const currentYearEnd = daysFromNow(120);
@@ -680,7 +680,7 @@ async function seed() {
     },
     {
       title: 'Férias escolares',
-      description: 'Recesso de fim do ciclo letivo atual.',
+      description: 'Recesso de fim do ano letivo atual.',
       category: 'school_break',
       startDate: schoolBreakStart,
       endDate: daysFromNow(140),
@@ -943,8 +943,8 @@ async function seed() {
       schoolId: school.id,
       userId: teacher.id,
       type: 'report_cycle_created',
-      title: 'Novo ciclo de relatório',
-      body: `O ciclo "${upcomingCycle.title}" foi criado. Prazo de entrega: acompanhe na tela de Relatórios.`,
+      title: 'Novo relatório de etapa',
+      body: `O relatório da etapa "${upcomingCycle.title}" foi criado. Prazo de entrega: acompanhe na tela de Relatórios.`,
       entityType: 'reportCycle',
       entityId: upcomingCycle.id,
       readAt: null,

@@ -36,7 +36,7 @@ export class AcademicYearsService {
     userId: string,
     status?: 'active' | 'inactive',
   ): Promise<unknown> {
-    const title = `Ciclo letivo ${academicYear.year}`;
+    const title = `Ano letivo ${academicYear.year}`;
     return Promise.all([
       this.calendarEventsService.upsertSystemEvent(schoolId, {
         sourceType: 'academicYearStart',
@@ -163,7 +163,7 @@ export class AcademicYearsService {
   async findOne(schoolId: string, id: string): Promise<AcademicYear> {
     return assertFound(
       await this.academicYearRepository.findByIdInSchool(schoolId, id),
-      'Ciclo letivo não encontrado',
+      'Ano letivo não encontrado',
     );
   }
 
@@ -253,7 +253,7 @@ export class AcademicYearsService {
   ): Promise<AcademicYear> {
     assertFound(
       await this.academicYearRepository.findByIdInSchool(schoolId, id),
-      'Ciclo letivo não encontrado',
+      'Ano letivo não encontrado',
     );
 
     const updated = await this.transactionManager.run(async (tx) => {
@@ -261,7 +261,7 @@ export class AcademicYearsService {
         await this.academicYearRepository
           .withTransaction(tx)
           .toggleStatus(id, status),
-        'Ciclo letivo não encontrado',
+        'Ano letivo não encontrado',
       );
       if (status === 'active') {
         await this.academicYearRepository
@@ -287,7 +287,7 @@ export class AcademicYearsService {
     incoming: { id: string; startDate: Date; endDate: Date }[],
   ): AcademicTerm[] {
     if (existingTerms.length !== incoming.length) {
-      throw new BadRequestException('Envie as 3 etapas do ciclo letivo.');
+      throw new BadRequestException('Envie as 3 etapas do ano letivo.');
     }
 
     const resolved = existingTerms
@@ -295,7 +295,7 @@ export class AcademicYearsService {
         const found = incoming.find((item) => item.id === term.id);
         if (!found) {
           throw new BadRequestException(
-            'Uma das etapas enviadas não pertence a este ciclo letivo.',
+            'Uma das etapas enviadas não pertence a este ano letivo.',
           );
         }
         return { ...term, startDate: found.startDate, endDate: found.endDate };
@@ -313,7 +313,7 @@ export class AcademicYearsService {
         term.endDate > academicYear.endDate
       ) {
         throw new BadRequestException(
-          `${term.label}: as datas precisam estar dentro do período do ciclo letivo.`,
+          `${term.label}: as datas precisam estar dentro do período do ano letivo.`,
         );
       }
     }

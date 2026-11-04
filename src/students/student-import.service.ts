@@ -162,7 +162,7 @@ export class StudentImportService {
             schoolId,
             dto.newClassroom.academicYearId,
           ),
-          'Ciclo letivo não encontrado',
+          'Ano letivo não encontrado',
         );
         assertCurrentSchoolYear(academicYear.year);
         const classroom = await classroomRepository.createInSchool(schoolId, {

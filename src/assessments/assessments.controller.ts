@@ -30,7 +30,7 @@ import { StudentReportQueryDto } from './dto/student-report-query.dto';
 export class AssessmentsController {
   constructor(private readonly assessmentsService: AssessmentsService) {}
 
-  @ApiOperation({ summary: 'Etapas (1ª/2ª/3ª) de um ciclo letivo' })
+  @ApiOperation({ summary: 'Etapas (1ª/2ª/3ª) de um ano letivo' })
   @Get('terms')
   listTerms(
     @CurrentSchoolId() schoolId: string,
