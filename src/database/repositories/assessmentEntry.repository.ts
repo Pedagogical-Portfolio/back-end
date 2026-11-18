@@ -76,6 +76,7 @@ export class AssessmentEntryRepository extends DrizzleRepository<
         ],
         set: {
           situation: sql`excluded.situation`,
+          justification: sql`excluded.justification`,
           filledById: sql`excluded.filled_by_id`,
           filledAt: sql`excluded.filled_at`,
         },

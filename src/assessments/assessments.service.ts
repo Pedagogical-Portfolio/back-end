@@ -26,7 +26,10 @@ import { UserRepository } from '../database/repositories/user.repository';
 import { SchoolRepository } from '../database/repositories/school.repository';
 import { AcademicYearRepository } from '../database/repositories/academicYear.repository';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
-import type { SaveAssessmentEntriesDto } from './dto/save-assessment-entries.dto';
+import {
+  NOT_ASSESSED_SITUATION,
+  type SaveAssessmentEntriesDto,
+} from './dto/save-assessment-entries.dto';
 
 export interface ExperienceFieldBlock {
   experienceField: string;
@@ -41,6 +44,8 @@ export interface ClassroomAssessmentMatrix {
   fields: ExperienceFieldBlock[];
   // Chave "studentId:actionId" -> situação.
   situations: Record<string, string>;
+  // Mesma chave; só existe para situação 'NA' (Não avaliado).
+  justifications: Record<string, string>;
 }
 
 export interface StudentOfficialReport {
@@ -70,6 +75,18 @@ function indexSituations(entries: AssessmentEntry[]): Record<string, string> {
   const map: Record<string, string> = {};
   for (const entry of entries) {
     map[situationKey(entry.studentId, entry.actionId)] = entry.situation;
+  }
+  return map;
+}
+
+function indexJustifications(
+  entries: AssessmentEntry[],
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const entry of entries) {
+    if (entry.justification) {
+      map[situationKey(entry.studentId, entry.actionId)] = entry.justification;
+    }
   }
   return map;
 }
@@ -212,6 +229,7 @@ export class AssessmentsService {
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
       fields: groupByExperienceField(actions),
       situations: indexSituations(entries),
+      justifications: indexJustifications(entries),
     };
   }
 
@@ -260,6 +278,10 @@ export class AssessmentsService {
         actionId: entry.actionId,
         termId: dto.termId,
         situation: entry.situation,
+        justification:
+          entry.situation === NOT_ASSESSED_SITUATION
+            ? entry.justification
+            : null,
         filledById: user.userId,
         filledAt: new Date(),
       })),

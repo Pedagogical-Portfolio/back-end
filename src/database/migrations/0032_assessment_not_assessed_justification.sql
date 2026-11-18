@@ -1,0 +1,3 @@
+ALTER TABLE "assessment_entries" ADD COLUMN "justification" text;--> statement-breakpoint
+ALTER TABLE "assessment_entries" ADD CONSTRAINT "assessment_entries_situation_valid" CHECK ("assessment_entries"."situation" in ('C', 'PC', 'NC', 'NA'));--> statement-breakpoint
+ALTER TABLE "assessment_entries" ADD CONSTRAINT "assessment_entries_justification_matches_situation" CHECK (("assessment_entries"."situation" = 'NA' and "assessment_entries"."justification" is not null and btrim("assessment_entries"."justification") <> '' and char_length("assessment_entries"."justification") <= 500) or ("assessment_entries"."situation" <> 'NA' and "assessment_entries"."justification" is null));

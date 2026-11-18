@@ -317,6 +317,78 @@ describe('AssessmentsService.saveEntries', () => {
   });
 });
 
+describe('AssessmentsService.saveEntries — Não avaliado', () => {
+  it('stores the justification only for "NA" and clears it for any other situation', async () => {
+    const upsertMany = jest
+      .fn()
+      .mockResolvedValue([{ id: 'e1' }, { id: 'e2' }]);
+    const { service } = buildService({
+      assessmentEntryRepository: { upsertMany },
+    });
+
+    await service.saveEntries(SCHOOL_ID, teacher(), CLASSROOM_ID, {
+      termId: TERM_ID,
+      entries: [
+        {
+          studentId: 's1',
+          actionId: 'a1',
+          situation: 'NA',
+          justification: 'Aluno faltou a toda a atividade.',
+        },
+        { studentId: 's1', actionId: 'a2', situation: 'C' },
+      ],
+    });
+
+    expect(upsertMany).toHaveBeenCalledWith([
+      expect.objectContaining({
+        actionId: 'a1',
+        situation: 'NA',
+        justification: 'Aluno faltou a toda a atividade.',
+      }),
+      expect.objectContaining({
+        actionId: 'a2',
+        situation: 'C',
+        justification: null,
+      }),
+    ]);
+  });
+
+  it('returns the justification of each "NA" cell in the classroom matrix', async () => {
+    const { service } = buildService({
+      assessmentEntryRepository: {
+        findManyForStudents: jest.fn().mockResolvedValue([
+          {
+            studentId: 's1',
+            actionId: 'a1',
+            termId: TERM_ID,
+            situation: 'NA',
+            justification: 'Sem observação possível.',
+          },
+          {
+            studentId: 's1',
+            actionId: 'a2',
+            termId: TERM_ID,
+            situation: 'C',
+            justification: null,
+          },
+        ]),
+      },
+    });
+
+    const matrix = await service.buildClassroomMatrix(
+      SCHOOL_ID,
+      teacher(),
+      CLASSROOM_ID,
+      TERM_ID,
+    );
+
+    expect(matrix.situations['s1:a1']).toBe('NA');
+    expect(matrix.justifications).toEqual({
+      's1:a1': 'Sem observação possível.',
+    });
+  });
+});
+
 describe('AssessmentsService.buildStudentOfficialReport', () => {
   it('falls back to the active academic year when none is informed', async () => {
     const { service, academicYearRepository } = buildService();
