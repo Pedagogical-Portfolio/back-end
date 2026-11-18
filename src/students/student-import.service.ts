@@ -21,6 +21,7 @@ import {
 } from '../common/utils/xlsx-import.util';
 import { ConfirmImportDto } from './dto/confirm-import.dto';
 import { assertCurrentSchoolYear } from '../common/utils/current-school-year.util';
+import { normalizeBrazilianPhone } from '../common/utils/phone.util';
 
 export type { ImportRowError };
 
@@ -28,6 +29,7 @@ export interface ImportStudentRow {
   name: string;
   registrationNumber: string;
   dateOfBirth?: string;
+  contactPhone?: string;
 }
 
 interface ParsedStudentRow extends ImportStudentRow {
@@ -81,10 +83,26 @@ export class StudentImportService {
         width: 20,
         style: { numFmt: '@' },
       },
+      {
+        header: 'Número de contato',
+        key: 'contactPhone',
+        width: 20,
+        style: { numFmt: '@' },
+      },
     ];
     sheet.getRow(1).font = { bold: true };
-    sheet.addRow(['Maria Silva dos Santos', '2026001', '15/03/2021']);
-    sheet.addRow(['João Pedro Oliveira', '2026002', '02/09/2021']);
+    sheet.addRow([
+      'Maria Silva dos Santos',
+      '2026001',
+      '15/03/2021',
+      '(31) 98765-4321',
+    ]);
+    sheet.addRow([
+      'João Pedro Oliveira',
+      '2026002',
+      '02/09/2021',
+      '(31) 3456-7890',
+    ]);
     const buffer = await workbook.xlsx.writeBuffer();
     return Buffer.from(buffer);
   }
@@ -124,6 +142,7 @@ export class StudentImportService {
         name: row.name,
         registrationNumber: row.registrationNumber,
         ...(row.dateOfBirth && { dateOfBirth: row.dateOfBirth }),
+        ...(row.contactPhone && { contactPhone: row.contactPhone }),
       });
     }
 
@@ -202,6 +221,7 @@ export class StudentImportService {
           name: student.name,
           registrationNumber: student.registrationNumber,
           dateOfBirth: student.dateOfBirth ?? DATE_OF_BIRTH_NOT_INFORMED,
+          contactPhone: student.contactPhone ?? null,
           schoolId,
           networkId: network.id,
         })),
@@ -298,11 +318,26 @@ export class StudentImportService {
         return;
       }
 
+      const rawContactPhone = sanitizeCell(cellText(row.getCell(4).value));
+      const contactPhone = rawContactPhone
+        ? normalizeBrazilianPhone(rawContactPhone)
+        : null;
+      if (rawContactPhone && !contactPhone) {
+        rowErrors.push(
+          rowError(
+            rowNumber,
+            'Número de contato inválido: use DDD + número, como (31) 98765-4321.',
+          ),
+        );
+        return;
+      }
+
       rows.push({
         rowNumber,
         name,
         registrationNumber,
         ...(dateOfBirth && { dateOfBirth }),
+        ...(contactPhone && { contactPhone }),
       });
     });
 

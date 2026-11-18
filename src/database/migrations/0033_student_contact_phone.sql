@@ -1,0 +1,2 @@
+ALTER TABLE "students" ADD COLUMN "contact_phone" text;--> statement-breakpoint
+ALTER TABLE "students" ADD CONSTRAINT "students_contact_phone_format" CHECK ("students"."contact_phone" is null or "students"."contact_phone" ~ '^[(][0-9]{2}[)] [0-9]{4,5}-[0-9]{4}$');

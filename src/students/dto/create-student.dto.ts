@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
@@ -7,7 +8,9 @@ import {
   IsString,
   IsUUID,
   MaxLength,
+  ValidateIf,
 } from 'class-validator';
+import { IsBrazilianPhone } from '../../common/utils/phone.util';
 
 export class CreateStudentDto {
   @ApiProperty()
@@ -18,6 +21,15 @@ export class CreateStudentDto {
   @ApiProperty()
   @IsDateString()
   dateOfBirth: string;
+
+  // Opcional: vazio ou null deixa sem número (na edição, apaga o que havia).
+  @ApiPropertyOptional({ example: '(31) 98765-4321', nullable: true })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim() === '' ? null : value,
+  )
+  @ValidateIf((_dto, value) => value !== null && value !== undefined)
+  @IsBrazilianPhone()
+  contactPhone?: string | null;
 
   // Sem consentimento, o upload de mídia é bloqueado; padrão false, nunca presumido.
   @ApiPropertyOptional({

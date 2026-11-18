@@ -196,6 +196,40 @@ describe('Row Level Security policies (integration)', () => {
     });
   });
 
+  it('keeps the contact phone inside the same scope as the rest of the student', async () => {
+    await withFixture(async (transaction, fixture) => {
+      await transaction`
+        update students set contact_phone = '(31) 98765-4321'
+        where id in (${fixture.studentA1}, ${fixture.studentB1})
+      `;
+      const studentsWithPhoneFor = (profile: Profile) =>
+        asProfile(transaction, profile, async (sql) => {
+          const rows = await sql<{ id: string }[]>`
+            select id from students where contact_phone is not null
+          `;
+          return rows.map((row) => row.id).sort();
+        });
+
+      expect(await studentsWithPhoneFor(fixture.coordinatorA)).toEqual([
+        fixture.studentA1,
+      ]);
+      expect(await studentsWithPhoneFor(fixture.coordinatorB)).toEqual([
+        fixture.studentB1,
+      ]);
+      expect(await studentsWithPhoneFor(fixture.teacherA1)).toEqual([
+        fixture.studentA1,
+      ]);
+      expect(await studentsWithPhoneFor(fixture.teacherA2)).toEqual([]);
+      expect(await studentsWithPhoneFor(fixture.guardianA1)).toEqual([
+        fixture.studentA1,
+      ]);
+      expect(await studentsWithPhoneFor(fixture.otherGuardian)).toEqual([]);
+      expect(await studentsWithPhoneFor(fixture.support)).toEqual(
+        sorted(fixture.studentA1, fixture.studentB1),
+      );
+    });
+  });
+
   it('blocks a teacher from writing records for a student outside their classrooms', async () => {
     await withFixture(async (transaction, fixture) => {
       await asProfile(transaction, fixture.teacherA1, async (sql) => {

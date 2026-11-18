@@ -10,6 +10,7 @@ import {
   IsUUID,
   ValidateNested,
 } from 'class-validator';
+import { IsBrazilianPhone } from '../../common/utils/phone.util';
 
 export class ImportStudentDto {
   @ApiProperty()
@@ -26,6 +27,11 @@ export class ImportStudentDto {
   @IsOptional()
   @IsDateString()
   dateOfBirth?: string;
+
+  @ApiPropertyOptional({ example: '(31) 98765-4321' })
+  @IsOptional()
+  @IsBrazilianPhone()
+  contactPhone?: string;
 }
 
 export class NewClassroomDto {

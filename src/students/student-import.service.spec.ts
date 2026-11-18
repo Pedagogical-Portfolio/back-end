@@ -22,7 +22,12 @@ async function buildSpreadsheet(
 ): Promise<Buffer> {
   const workbook = new Workbook();
   const sheet = workbook.addWorksheet('Alunos');
-  sheet.addRow(['Nome', 'Matrícula', 'Data de nascimento']);
+  sheet.addRow([
+    'Nome',
+    'Matrícula',
+    'Data de nascimento',
+    'Número de contato',
+  ]);
   rows.forEach((row) => sheet.addRow(row));
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
@@ -300,6 +305,7 @@ describe('StudentImportService.previewImport', () => {
     expect(header.getCell(1).value).toBe('Nome');
     expect(header.getCell(2).value).toBe('Matrícula');
     expect(header.getCell(3).value).toBe('Data de nascimento');
+    expect(header.getCell(4).value).toBe('Número de contato');
 
     const result = await service.previewImport(SCHOOL_ID, {
       buffer,
@@ -309,6 +315,85 @@ describe('StudentImportService.previewImport', () => {
     expect(result.validRows.map((row) => row.dateOfBirth)).toEqual([
       '2021-03-15',
       '2021-09-02',
+    ]);
+  });
+});
+
+describe('StudentImportService — contact phone', () => {
+  it('reads the contact phone in any common format and keeps the single masked one', async () => {
+    const { service } = buildService();
+    const buffer = await buildSpreadsheet([
+      ['Maria Silva', '2026001', '15/03/2021', '31987654321'],
+      ['João Pedro', '2026002', '', '+55 (31) 3456-7890'],
+      ['Ana Lima', '2026003', '', ''],
+    ]);
+
+    const result = await service.previewImport(SCHOOL_ID, {
+      buffer,
+      mimeType: XLSX_MIME,
+    });
+
+    expect(result.rowErrors).toEqual([]);
+    expect(result.validRows.map((row) => row.contactPhone)).toEqual([
+      '(31) 98765-4321',
+      '(31) 3456-7890',
+      undefined,
+    ]);
+  });
+
+  it('keeps the sheet valid without the column, for files from before it existed', async () => {
+    const { service } = buildService();
+    const buffer = await buildSpreadsheet([['Maria Silva', '2026001']]);
+
+    const result = await service.previewImport(SCHOOL_ID, {
+      buffer,
+      mimeType: XLSX_MIME,
+    });
+
+    expect(result.rowErrors).toEqual([]);
+    expect(result.validRows).toEqual([
+      { name: 'Maria Silva', registrationNumber: '2026001' },
+    ]);
+  });
+
+  it('reports an invalid phone on its own row without dropping the others', async () => {
+    const { service } = buildService();
+    const buffer = await buildSpreadsheet([
+      ['Maria Silva', '2026001', '', '12345'],
+      ['João Pedro', '2026002', '', '(31) 98765-4321'],
+    ]);
+
+    const result = await service.previewImport(SCHOOL_ID, {
+      buffer,
+      mimeType: XLSX_MIME,
+    });
+
+    expect(result.validRows.map((row) => row.name)).toEqual(['João Pedro']);
+    expect(result.rowErrors).toEqual([
+      {
+        field: 'Linha 2',
+        issue: expect.stringContaining('Número de contato') as string,
+      },
+    ]);
+  });
+
+  it('saves the reviewed contact phone, and null when there is none', async () => {
+    const { service, createMany } = buildService();
+
+    await service.confirmImport(SCHOOL_ID, {
+      students: [
+        {
+          name: 'Maria Silva',
+          registrationNumber: '2026001',
+          contactPhone: '(31) 98765-4321',
+        },
+        { name: 'João Pedro', registrationNumber: '2026002' },
+      ],
+    });
+
+    expect(createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ contactPhone: '(31) 98765-4321' }),
+      expect.objectContaining({ contactPhone: null }),
     ]);
   });
 });

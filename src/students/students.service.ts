@@ -57,6 +57,7 @@ export class StudentsService {
           name: dto.name,
           registrationNumber: dto.registrationNumber,
           dateOfBirth: dto.dateOfBirth,
+          contactPhone: dto.contactPhone ?? null,
           networkId: network.id,
           imageConsentGiven,
           imageConsentDate: imageConsentGiven ? new Date() : null,
