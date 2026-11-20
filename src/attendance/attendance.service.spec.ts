@@ -1,3 +1,4 @@
+import type { AttendanceAlertsService } from './attendance-alerts.service';
 import { BadRequestException } from '@nestjs/common';
 import {
   AttendanceService,
@@ -123,6 +124,10 @@ function buildService(
       .mockResolvedValue({ startDate: new Date(YEAR_START) }),
   } as unknown as AcademicYearRepository;
 
+  const attendanceAlertsService = {
+    syncAfterSave: jest.fn().mockResolvedValue(undefined),
+  } as unknown as AttendanceAlertsService;
+
   const service = new AttendanceService(
     attendanceRecordRepository,
     classroomRepository,
@@ -131,6 +136,7 @@ function buildService(
     calendarEventRepository,
     academicTermRepository,
     academicYearRepository,
+    attendanceAlertsService,
   );
 
   return {

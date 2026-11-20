@@ -32,6 +32,7 @@ import { AssessmentActionRepository } from './repositories/assessmentAction.repo
 import { AssessmentEntryRepository } from './repositories/assessmentEntry.repository';
 import { SystemSettingsRepository } from './repositories/systemSettings.repository';
 import { AttendanceRecordRepository } from './repositories/attendanceRecord.repository';
+import { AttendanceAlertRepository } from './repositories/attendanceAlert.repository';
 import { ClassContentRepository } from './repositories/classContent.repository';
 import { ClassContentHighlightRepository } from './repositories/classContentHighlight.repository';
 import { TransactionManager } from './transaction-manager';
@@ -65,6 +66,7 @@ const REPOSITORIES = [
   AssessmentEntryRepository,
   SystemSettingsRepository,
   AttendanceRecordRepository,
+  AttendanceAlertRepository,
   ClassContentRepository,
   ClassContentHighlightRepository,
 ];

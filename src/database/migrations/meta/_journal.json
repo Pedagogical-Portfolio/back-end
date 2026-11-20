@@ -239,6 +239,13 @@
       "when": 1795012161583,
       "tag": "0033_student_contact_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1795218124926,
+      "tag": "0034_attendance_alerts",
+      "breakpoints": true
     }
   ]
 }

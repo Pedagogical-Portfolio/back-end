@@ -16,13 +16,14 @@ import { AcademicYearRepository } from '../database/repositories/academicYear.re
 import { assertFound } from '../common/utils/assert-found.util';
 import { todayDateString } from '../common/utils/today-date.util';
 import {
-  isSchoolCalendarExceptionCategory,
   NON_INSTRUCTIONAL_CATEGORIES,
   EXTRA_INSTRUCTIONAL_CATEGORIES,
   type SchoolCalendarExceptionCategory,
 } from '../calendar-events/school-calendar-categories.const';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { SaveAttendanceDto } from './dto/save-attendance.dto';
+import { loadCalendarExceptions } from './calendar-exceptions.util';
+import { AttendanceAlertsService } from './attendance-alerts.service';
 
 // 'extra_school_day' = fim de semana marcado no calendário como sábado letivo.
 export type DayKind =
@@ -166,6 +167,7 @@ export class AttendanceService {
     private readonly calendarEventRepository: CalendarEventRepository,
     private readonly academicTermRepository: AcademicTermRepository,
     private readonly academicYearRepository: AcademicYearRepository,
+    private readonly attendanceAlertsService: AttendanceAlertsService,
   ) {}
 
   private async loadAttendanceEligibility(
@@ -241,24 +243,17 @@ export class AttendanceService {
     );
   }
 
-  private async findCalendarExceptionsInRange(
+  private findCalendarExceptionsInRange(
     schoolId: string,
     from: string,
     to: string,
   ): Promise<CalendarExceptionView[]> {
-    const events = await this.calendarEventRepository.findManyInRange(
+    return loadCalendarExceptions(
+      this.calendarEventRepository,
       schoolId,
-      new Date(from),
-      new Date(to),
+      from,
+      to,
     );
-    return events
-      .filter((event) => isSchoolCalendarExceptionCategory(event.category))
-      .map((event) => ({
-        startDate: event.startDate.toISOString().slice(0, 10),
-        endDate: event.endDate.toISOString().slice(0, 10),
-        category: event.category as SchoolCalendarExceptionCategory,
-        title: event.title,
-      }));
   }
 
   async getDailyAttendance(
@@ -358,6 +353,14 @@ export class AttendanceService {
               ...values,
             });
       }),
+    );
+
+    // Depois de gravar: o alerta é recalculado a partir dos registros, então vale também para correções.
+    await this.attendanceAlertsService.syncAfterSave(
+      schoolId,
+      dto.classroomId,
+      dto.date,
+      dto.items.map((item) => item.studentId),
     );
 
     return this.getDailyAttendance(

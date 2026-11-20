@@ -20,7 +20,7 @@ import { NotificationsService } from './notifications.service';
 @ApiTags('Notifications')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('teacher', 'principal', 'coordinator')
+@Roles('teacher', 'principal', 'coordinator', 'pedagogue')
 @Controller('notifications')
 export class NotificationsController {
   constructor(private readonly notificationsService: NotificationsService) {}

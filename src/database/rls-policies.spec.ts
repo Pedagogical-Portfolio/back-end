@@ -230,6 +230,87 @@ describe('Row Level Security policies (integration)', () => {
     });
   });
 
+  it('limits attendance alerts to the school and, for a teacher, to the classrooms with an active assignment', async () => {
+    await withFixture(async (transaction, fixture) => {
+      const insertAlert = async (
+        schoolId: string,
+        classroomId: string,
+        studentId: string,
+      ) => {
+        const [term] = await transaction<{ id: string }[]>`
+          insert into academic_terms
+            (school_id, academic_year_id, ordinal, label, start_date, end_date)
+          select ${schoolId}, academic_year_id, 1, '1ª Etapa', '2099-02-01', '2099-05-01'
+          from classrooms where id = ${classroomId}
+          returning id
+        `;
+        const [alert] = await transaction<{ id: string }[]>`
+          insert into attendance_alerts
+            (school_id, classroom_id, student_id, academic_term_id, type,
+             absence_count, anchor_date, last_absence_date)
+          values (${schoolId}, ${classroomId}, ${studentId}, ${term.id},
+                  'consecutive_absences', 5, '2099-03-02', '2099-03-06')
+          returning id
+        `;
+        return alert.id;
+      };
+      const alertA1 = await insertAlert(
+        fixture.schoolA,
+        fixture.classroomA1,
+        fixture.studentA1,
+      );
+      const alertA2 = await insertAlert(
+        fixture.schoolA,
+        fixture.classroomA2,
+        fixture.studentA2,
+      );
+      const alertB1 = await insertAlert(
+        fixture.schoolB,
+        fixture.classroomB1,
+        fixture.studentB1,
+      );
+      const visibleTo = (profile: Profile) =>
+        asProfile(transaction, profile, async (sql) => {
+          const rows = await sql<
+            { id: string }[]
+          >`select id from attendance_alerts`;
+          return rows.map((row) => row.id).sort();
+        });
+
+      expect(await visibleTo(fixture.coordinatorA)).toEqual(
+        sorted(alertA1, alertA2),
+      );
+      expect(await visibleTo(fixture.coordinatorB)).toEqual([alertB1]);
+      expect(await visibleTo(fixture.teacherA1)).toEqual([alertA1]);
+      expect(await visibleTo(fixture.teacherA2)).toEqual([alertA2]);
+      expect(await visibleTo(fixture.guardianA1)).toEqual([]);
+      expect(await visibleTo(fixture.support)).toEqual(
+        sorted(alertA1, alertA2, alertB1),
+      );
+
+      // Escrita: nem em alerta de outra escola, nem criando alerta em turma de outro professor.
+      const updatedInOtherSchool = await asProfile(
+        transaction,
+        fixture.coordinatorA,
+        (sql) => sql`
+          update attendance_alerts set status = 'resolved' where id = ${alertB1}
+        `,
+      );
+      expect(updatedInOtherSchool.count).toBe(0);
+
+      await asProfile(transaction, fixture.teacherA1, async (sql) => {
+        await rejectsWithRls(sql`
+          insert into attendance_alerts
+            (school_id, classroom_id, student_id, academic_term_id, type,
+             absence_count, anchor_date, last_absence_date)
+          select school_id, ${fixture.classroomA2}, student_id, academic_term_id,
+                 'term_absences', 10, '2099-02-01', '2099-03-06'
+          from attendance_alerts where id = ${alertA1}
+        `);
+      });
+    });
+  });
+
   it('blocks a teacher from writing records for a student outside their classrooms', async () => {
     await withFixture(async (transaction, fixture) => {
       await asProfile(transaction, fixture.teacherA1, async (sql) => {

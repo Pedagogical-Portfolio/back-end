@@ -13,7 +13,8 @@ export type NotificationType =
   | 'report_cycle_created'
   | 'report_submission_returned'
   | 'report_submission_submitted'
-  | 'report_submission_approved';
+  | 'report_submission_approved'
+  | 'attendance_alert';
 
 export interface NotifyInput {
   type: NotificationType;
