@@ -27,5 +27,6 @@ export * from './assessmentEntry.schema';
 export * from './systemSettings.schema';
 export * from './attendanceRecord.schema';
 export * from './attendanceAlert.schema';
+export * from './loginAttempt.schema';
 export * from './classContent.schema';
 export * from './classContentHighlight.schema';

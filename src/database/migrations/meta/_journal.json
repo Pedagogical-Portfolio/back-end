@@ -246,6 +246,13 @@
       "when": 1795218124926,
       "tag": "0034_attendance_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795219269287,
+      "tag": "0035_login_attempts",
+      "breakpoints": true
     }
   ]
 }

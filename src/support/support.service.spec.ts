@@ -1,3 +1,4 @@
+import type { LoginAttemptRepository } from '../database/repositories/loginAttempt.repository';
 import { SupportService } from './support.service';
 import type {
   UserRepository,
@@ -42,6 +43,9 @@ function buildService(
       auditLogRepository,
       errorLogRepository,
       userRepository,
+      {
+        clear: jest.fn().mockResolvedValue(undefined),
+      } as unknown as LoginAttemptRepository,
     ),
     createMock,
     findManySupportAccounts,

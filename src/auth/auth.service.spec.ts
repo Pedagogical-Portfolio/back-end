@@ -1,10 +1,15 @@
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { hash } from 'bcryptjs';
 import { AuthService } from './auth.service';
 import type {
   UserRepository,
   User,
 } from '../database/repositories/user.repository';
+import type { LoginAttemptRepository } from '../database/repositories/loginAttempt.repository';
 import type { JwtService } from '@nestjs/jwt';
 import type { ConfigService } from '@nestjs/config';
 import type {
@@ -32,7 +37,51 @@ async function buildUser(overrides: Partial<User> = {}): Promise<User> {
   };
 }
 
-function buildService(user: User) {
+interface StoredAttempt {
+  email: string;
+  failedCount: number;
+  lockedUntil: Date | null;
+  lastFailedAt: Date;
+}
+
+// Banco de brinquedo com a mesma regra do repositório real (a regra SQL é testada no e2e, contra o Postgres).
+function fakeLoginAttempts() {
+  const rows = new Map<string, StoredAttempt>();
+  return {
+    rows,
+    findByEmail: jest.fn((email: string) => Promise.resolve(rows.get(email))),
+    registerFailure: jest.fn(
+      (input: {
+        email: string;
+        now: Date;
+        maxFailedAttempts: number;
+        lockoutMs: number;
+      }) => {
+        const failedCount = (rows.get(input.email)?.failedCount ?? 0) + 1;
+        const row = {
+          email: input.email,
+          failedCount,
+          lockedUntil:
+            failedCount >= input.maxFailedAttempts
+              ? new Date(input.now.getTime() + input.lockoutMs)
+              : null,
+          lastFailedAt: input.now,
+        };
+        rows.set(input.email, row);
+        return Promise.resolve(row);
+      },
+    ),
+    clear: jest.fn((email: string) => {
+      rows.delete(email);
+      return Promise.resolve();
+    }),
+  };
+}
+
+function buildService(
+  user: User | undefined,
+  env: Record<string, string> = {},
+) {
   const signedPayloads: AccessTokenPayload[] = [];
 
   const updateMock = jest
@@ -40,11 +89,13 @@ function buildService(user: User) {
     .mockImplementation((_id: string, values: Partial<User>) =>
       Promise.resolve({ ...user, ...values }),
     );
+  const findByEmailMock = jest.fn().mockResolvedValue(user);
   const userRepository = {
     findById: jest.fn().mockResolvedValue(user),
-    findByEmail: jest.fn().mockResolvedValue(user),
+    findByEmail: findByEmailMock,
     update: updateMock,
   } as unknown as UserRepository;
+  const loginAttempts = fakeLoginAttempts();
 
   const jwtService = {
     signAsync: jest.fn().mockImplementation((payload: AccessTokenPayload) => {
@@ -55,11 +106,24 @@ function buildService(user: User) {
 
   const configService = {
     getOrThrow: jest.fn().mockReturnValue('secret'),
+    get: jest.fn((key: string) => env[key]),
   } as unknown as ConfigService;
 
-  const service = new AuthService(userRepository, jwtService, configService);
+  const service = new AuthService(
+    userRepository,
+    jwtService,
+    configService,
+    loginAttempts as unknown as LoginAttemptRepository,
+  );
 
-  return { service, updateMock, signedPayloads };
+  return {
+    service,
+    updateMock,
+    signedPayloads,
+    userRepository,
+    findByEmailMock,
+    loginAttempts,
+  };
 }
 
 function currentUser(user: User): AuthenticatedUser {
@@ -143,5 +207,168 @@ describe('AuthService.changePassword', () => {
     expect(
       signedPayloads.every((payload) => payload.mustChangePassword === false),
     ).toBe(true);
+  });
+});
+
+describe('AuthService.login — lockout after repeated failures', () => {
+  const EMAIL = 'fulano@example.com';
+
+  // Só a data é congelada: o bcrypt precisa dos timers reais para terminar.
+  beforeEach(() => {
+    jest.useFakeTimers({
+      now: new Date('2026-11-20T12:00:00.000Z'),
+      doNotFake: [
+        'nextTick',
+        'setImmediate',
+        'clearImmediate',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+        'queueMicrotask',
+        'hrtime',
+        'performance',
+      ],
+    });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  async function failTimes(
+    service: AuthService,
+    times: number,
+    email = EMAIL,
+  ): Promise<unknown[]> {
+    const outcomes: unknown[] = [];
+    for (let attempt = 0; attempt < times; attempt += 1) {
+      outcomes.push(
+        await service
+          .login(email, 'senha-errada')
+          .catch((error: unknown) => error),
+      );
+    }
+    return outcomes;
+  }
+
+  it('answers "Credenciais inválidas" until the 5th failure, which blocks with the time left', async () => {
+    const { service } = buildService(await buildUser());
+
+    const outcomes = await failTimes(service, 5);
+
+    for (const outcome of outcomes.slice(0, 4)) {
+      expect(outcome).toBeInstanceOf(UnauthorizedException);
+      expect((outcome as Error).message).toBe('Credenciais inválidas');
+    }
+    const blocked = outcomes[4] as HttpException;
+    expect(blocked).toBeInstanceOf(HttpException);
+    expect(blocked.getStatus()).toBe(429);
+    expect(blocked.getResponse()).toMatchObject({
+      code: 'LOGIN_LOCKED',
+      message: expect.stringContaining('15 minutos') as string,
+      details: [{ field: 'retryAfterSeconds', issue: '900' }],
+    });
+  });
+
+  it('refuses even the right password while blocked, without looking the account up', async () => {
+    const { service, findByEmailMock } = buildService(await buildUser());
+    await failTimes(service, 5);
+    findByEmailMock.mockClear();
+
+    await expect(service.login(EMAIL, CURRENT_PASSWORD)).rejects.toMatchObject({
+      status: 429,
+    });
+    expect(findByEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('counts the minutes down while the block lasts', async () => {
+    const { service } = buildService(await buildUser());
+    await failTimes(service, 5);
+
+    jest.setSystemTime(new Date('2026-11-20T12:10:00.000Z'));
+
+    const error = await service
+      .login(EMAIL, CURRENT_PASSWORD)
+      .catch((caught: unknown) => caught);
+    expect((error as HttpException).message).toContain('5 minutos');
+  });
+
+  it('lets the user in again once the 15 minutes pass, and clears the record', async () => {
+    const { service, loginAttempts } = buildService(await buildUser());
+    await failTimes(service, 5);
+
+    jest.setSystemTime(new Date('2026-11-20T12:15:01.000Z'));
+
+    await expect(service.login(EMAIL, CURRENT_PASSWORD)).resolves.toMatchObject(
+      {
+        accessToken: expect.any(String) as string,
+      },
+    );
+    expect(loginAttempts.rows.has(EMAIL)).toBe(false);
+  });
+
+  it('resets the counter on a successful login, so failures do not add up across sessions', async () => {
+    const { service } = buildService(await buildUser());
+
+    await failTimes(service, 3);
+    await service.login(EMAIL, CURRENT_PASSWORD);
+    const outcomes = await failTimes(service, 4);
+
+    expect(
+      outcomes.every((outcome) => outcome instanceof UnauthorizedException),
+    ).toBe(true);
+  });
+
+  it('treats an unknown e-mail exactly like a wrong password, blocking it the same way', async () => {
+    const { service } = buildService(undefined);
+
+    const outcomes = await failTimes(service, 5, 'ninguem@example.com');
+
+    for (const outcome of outcomes.slice(0, 4)) {
+      expect((outcome as Error).message).toBe('Credenciais inválidas');
+    }
+    expect((outcomes[4] as HttpException).getStatus()).toBe(429);
+  });
+
+  it('treats an inactive account like a wrong password too', async () => {
+    const { service } = buildService(await buildUser({ status: 'inactive' }));
+
+    const [first] = await failTimes(service, 1);
+
+    expect(first).toBeInstanceOf(UnauthorizedException);
+    expect((first as Error).message).toBe('Credenciais inválidas');
+  });
+
+  it('keys the block by the normalized e-mail, so changing the letter case does not escape it', async () => {
+    const { service, loginAttempts } = buildService(await buildUser());
+
+    await failTimes(service, 3, 'FULANO@Example.com');
+    await failTimes(service, 2, '  fulano@example.com ');
+
+    expect(loginAttempts.rows.get(EMAIL)?.failedCount).toBe(5);
+    expect(loginAttempts.rows.get(EMAIL)?.lockedUntil).not.toBeNull();
+  });
+
+  it('takes the limit and the duration from the environment', async () => {
+    const { service } = buildService(await buildUser(), {
+      LOGIN_MAX_FAILED_ATTEMPTS: '3',
+      LOGIN_LOCKOUT_MINUTES: '1',
+    });
+
+    const outcomes = await failTimes(service, 3);
+
+    const blocked = outcomes[2] as HttpException;
+    expect(blocked.getStatus()).toBe(429);
+    expect(blocked.message).toContain('1 minuto.');
+  });
+
+  it('ignores an invalid environment value and keeps the default', async () => {
+    const { service } = buildService(await buildUser(), {
+      LOGIN_MAX_FAILED_ATTEMPTS: 'abc',
+      LOGIN_LOCKOUT_MINUTES: '0',
+    });
+
+    const outcomes = await failTimes(service, 5);
+
+    expect((outcomes[3] as Error).message).toBe('Credenciais inválidas');
+    expect((outcomes[4] as HttpException).message).toContain('15 minutos');
   });
 });

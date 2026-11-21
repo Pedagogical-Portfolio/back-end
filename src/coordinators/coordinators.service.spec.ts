@@ -1,3 +1,4 @@
+import type { LoginAttemptRepository } from '../database/repositories/loginAttempt.repository';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { CoordinatorsService } from './coordinators.service';
 import type {
@@ -52,7 +53,9 @@ function buildService(
   } as unknown as SchoolRepository;
 
   return {
-    service: new CoordinatorsService(userRepository, schoolRepository),
+    service: new CoordinatorsService(userRepository, schoolRepository, {
+      clear: jest.fn().mockResolvedValue(undefined),
+    } as unknown as LoginAttemptRepository),
     createMock,
     toggleStatus,
   };

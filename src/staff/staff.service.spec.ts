@@ -1,3 +1,4 @@
+import type { LoginAttemptRepository } from '../database/repositories/loginAttempt.repository';
 import {
   BadRequestException,
   ConflictException,
@@ -64,7 +65,9 @@ function buildService(
   } as unknown as TeacherAssignmentRepository;
 
   return {
-    service: new StaffService(userRepository, teacherAssignmentRepository),
+    service: new StaffService(userRepository, teacherAssignmentRepository, {
+      clear: jest.fn().mockResolvedValue(undefined),
+    } as unknown as LoginAttemptRepository),
     findById,
     findByEmail,
     update,

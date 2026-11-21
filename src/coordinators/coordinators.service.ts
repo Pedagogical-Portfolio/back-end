@@ -3,6 +3,7 @@ import {
   UserRepository,
   type User,
 } from '../database/repositories/user.repository';
+import { LoginAttemptRepository } from '../database/repositories/loginAttempt.repository';
 import { SchoolRepository } from '../database/repositories/school.repository';
 import {
   PaginatedResult,
@@ -51,6 +52,7 @@ export class CoordinatorsService {
   constructor(
     private readonly userRepository: UserRepository,
     private readonly schoolRepository: SchoolRepository,
+    private readonly loginAttemptRepository: LoginAttemptRepository,
   ) {}
 
   async create(dto: CreateCoordinatorDto): Promise<CreatedCoordinator> {
@@ -105,7 +107,11 @@ export class CoordinatorsService {
     if (!existing || existing.role !== 'coordinator') {
       throw new NotFoundException('Coordenador não encontrado');
     }
-    return resetAccountPassword(this.userRepository, existing);
+    return resetAccountPassword(
+      this.userRepository,
+      this.loginAttemptRepository,
+      existing,
+    );
   }
 
   async toggleStatus(

@@ -71,7 +71,7 @@ describe('Auth (e2e)', () => {
     expect(response.body).toEqual({ data: { status: 'ok' }, meta: {} });
   });
 
-  it('blocks the 6th login attempt for the same account, but not other accounts behind the same IP', async () => {
+  it('stops repeated attempts on the same account, but not other accounts behind the same IP', async () => {
     const server = app.getHttpServer();
     const targetEmail = `bloqueio-${Date.now()}@teste.dev`;
     const attempt = (email: string) =>
@@ -79,9 +79,10 @@ describe('Auth (e2e)', () => {
         .post('/auth/login')
         .send({ email, password: 'SenhaErrada123' });
 
-    for (let index = 0; index < 5; index += 1) {
+    for (let index = 0; index < 4; index += 1) {
       await attempt(targetEmail).expect(401);
     }
+    await attempt(targetEmail).expect(429);
     await attempt(targetEmail).expect(429);
     await attempt(`outra-${Date.now()}@teste.dev`).expect(401);
   });

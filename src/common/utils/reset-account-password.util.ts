@@ -3,7 +3,9 @@ import type {
   UserRepository,
   User,
 } from '../../database/repositories/user.repository';
+import type { LoginAttemptRepository } from '../../database/repositories/loginAttempt.repository';
 import { PASSWORD_SALT_ROUNDS } from './invite-token.util';
+import { normalizeLoginEmail } from '../../auth/login-lockout.config';
 import { generateTemporaryPassword } from './password-policy.util';
 
 export interface PasswordResetResult {
@@ -17,6 +19,7 @@ export interface PasswordResetResult {
 // usuário) e troca obrigatória no próximo login, que é o que limita a janela da senha previsível.
 export async function resetAccountPassword(
   userRepository: UserRepository,
+  loginAttemptRepository: LoginAttemptRepository,
   user: User,
 ): Promise<PasswordResetResult> {
   const temporaryPassword = generateTemporaryPassword(
@@ -28,5 +31,7 @@ export async function resetAccountPassword(
     passwordHash,
     mustChangePassword: true,
   });
+  // Quem foi trancado por erros de senha volta a entrar com a senha nova.
+  await loginAttemptRepository.unlock(normalizeLoginEmail(user.email));
   return { id: user.id, email: user.email, temporaryPassword };
 }

@@ -60,6 +60,9 @@ import {
     }),
     // Limite global por IP generoso (a rede da escola sai por um IP só); a proteção contra força bruta é a por conta.
     ThrottlerModule.forRoot({
+      // O texto padrão da biblioteca é em inglês e chegaria assim à tela de login.
+      errorMessage:
+        'Muitas tentativas em pouco tempo. Aguarde um minuto e tente de novo.',
       throttlers: [
         { ttl: 60_000, limit: 300 },
         {

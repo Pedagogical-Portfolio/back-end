@@ -434,6 +434,75 @@ describe('Row Level Security policies (integration)', () => {
     });
   });
 
+  it('keeps failed-login records out of reach, except for unlocking the accounts of the own school', async () => {
+    await withFixture(async (transaction, fixture) => {
+      const emailOf = async (profile: Profile) => {
+        const [user] = await transaction<{ email: string }[]>`
+          select email from users where id = ${profile.userId}
+        `;
+        return user.email.toLowerCase();
+      };
+      const teacherOfA = await emailOf(fixture.teacherA1);
+      const coordinatorOfB = await emailOf(fixture.coordinatorB);
+      for (const email of [teacherOfA, coordinatorOfB, 'ninguem@example.com']) {
+        await transaction`
+          insert into login_attempts (email, failed_count, locked_until, last_failed_at)
+          values (${email}, 5, '2099-01-01', '2098-12-31')
+        `;
+      }
+      const countFor = (profile: Profile) =>
+        asProfile(transaction, profile, async (sql) => {
+          const [row] = await sql<{ total: number }[]>`
+            select count(*)::int as total from login_attempts
+          `;
+          return row.total;
+        });
+      // Quantas linhas a função apagou (o asProfile desfaz a escrita ao final, então o número é a prova).
+      const unlock = (profile: Profile, email: string) =>
+        asProfile(transaction, profile, async (sql) => {
+          const [row] = await sql<{ removed: number }[]>`
+            select unlock_login_attempts(${email}) as removed
+          `;
+          return row.removed;
+        });
+
+      // Ninguém lê nem apaga o contador direto: nem a equipe da escola, nem o professor, nem o responsável.
+      for (const profile of [
+        fixture.coordinatorA,
+        fixture.teacherA1,
+        fixture.guardianA1,
+      ]) {
+        expect(await countFor(profile)).toBe(0);
+      }
+      expect(await countFor(fixture.support)).toBe(3);
+      const directDelete = await asProfile(
+        transaction,
+        fixture.coordinatorA,
+        (sql) => sql`delete from login_attempts`,
+      );
+      expect(directDelete.count).toBe(0);
+      await asProfile(transaction, fixture.coordinatorA, async (sql) => {
+        await rejectsWithRls(sql`
+          insert into login_attempts (email, failed_count, last_failed_at)
+          values ('novo@example.com', 1, '2098-12-31')
+        `);
+      });
+
+      // O desbloqueio é só pela função: e-mail de outra escola, inexistente, ou de quem não é Coordenador, não apaga.
+      expect(await unlock(fixture.coordinatorA, coordinatorOfB)).toBe(0);
+      expect(await unlock(fixture.coordinatorA, 'ninguem@example.com')).toBe(0);
+      expect(await unlock(fixture.teacherA1, teacherOfA)).toBe(0);
+      expect(await unlock(fixture.guardianA1, teacherOfA)).toBe(0);
+
+      // Do Coordenador, a conta da própria escola (a caixa do e-mail não importa); o Suporte, qualquer uma.
+      expect(await unlock(fixture.coordinatorA, teacherOfA.toUpperCase())).toBe(
+        1,
+      );
+      expect(await unlock(fixture.support, coordinatorOfB)).toBe(1);
+      expect(await unlock(fixture.support, 'ninguem@example.com')).toBe(1);
+    });
+  });
+
   it('shows nothing when the request context is missing', async () => {
     await withFixture(async (transaction) => {
       const visible = await asProfile(transaction, null, async (sql) => ({

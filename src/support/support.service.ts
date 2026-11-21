@@ -15,6 +15,7 @@ import {
   UserRepository,
   type User,
 } from '../database/repositories/user.repository';
+import { LoginAttemptRepository } from '../database/repositories/loginAttempt.repository';
 import {
   PaginatedResult,
   PaginationParams,
@@ -64,6 +65,7 @@ export class SupportService {
     private readonly auditLogRepository: AuditLogRepository,
     private readonly errorLogRepository: ErrorLogRepository,
     private readonly userRepository: UserRepository,
+    private readonly loginAttemptRepository: LoginAttemptRepository,
   ) {}
 
   // A primeira conta nasce por script; depois, um Suporte cria outro (senha temporária + troca obrigatória).
@@ -134,7 +136,11 @@ export class SupportService {
         'Para a sua própria conta, use "Alterar senha".',
       );
     }
-    return resetAccountPassword(this.userRepository, existing);
+    return resetAccountPassword(
+      this.userRepository,
+      this.loginAttemptRepository,
+      existing,
+    );
   }
 
   async listSupportAccounts(

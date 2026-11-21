@@ -1,16 +1,25 @@
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import { compare, hash } from 'bcryptjs';
+import { compare, hash, hashSync } from 'bcryptjs';
+import { randomUUID } from 'node:crypto';
 import {
   UserRepository,
   type User,
 } from '../database/repositories/user.repository';
 import { PASSWORD_SALT_ROUNDS } from '../common/utils/invite-token.util';
+import { LoginAttemptRepository } from '../database/repositories/loginAttempt.repository';
+import {
+  normalizeLoginEmail,
+  readLoginLockoutConfig,
+  type LoginLockoutConfig,
+} from './login-lockout.config';
 import type {
   AccessTokenPayload,
   AuthenticatedUser,
@@ -40,6 +49,13 @@ function toCurrentProfile(
   };
 }
 
+// Hash de uma senha qualquer, com o mesmo custo dos reais: para e-mail inexistente a API também confere
+// uma senha, e o tempo de resposta não revela se a conta existe.
+const UNKNOWN_ACCOUNT_PASSWORD_HASH = hashSync(
+  randomUUID(),
+  PASSWORD_SALT_ROUNDS,
+);
+
 export interface TokenPair {
   accessToken: string;
   refreshToken: string;
@@ -47,24 +63,61 @@ export interface TokenPair {
 
 @Injectable()
 export class AuthService {
+  private readonly lockout: LoginLockoutConfig;
+
   constructor(
     private readonly userRepository: UserRepository,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
-  ) {}
+    private readonly loginAttemptRepository: LoginAttemptRepository,
+  ) {
+    this.lockout = readLoginLockoutConfig(configService);
+  }
 
+  // Bloqueio por e-mail, existente ou não: a mesma resposta para os dois, sem revelar a conta.
   async login(email: string, password: string): Promise<TokenPair> {
+    const lockKey = normalizeLoginEmail(email);
+    const attempt = await this.loginAttemptRepository.findByEmail(lockKey);
+    const now = new Date();
+    if (attempt?.lockedUntil && attempt.lockedUntil > now) {
+      throw this.lockedException(attempt.lockedUntil, now);
+    }
+
     const user = await this.userRepository.findByEmail(email);
-    if (!user || user.status !== 'active') {
+    const passwordValid = await compare(
+      password,
+      user?.passwordHash ?? UNKNOWN_ACCOUNT_PASSWORD_HASH,
+    );
+    if (!user || user.status !== 'active' || !passwordValid) {
+      const failed = await this.loginAttemptRepository.registerFailure({
+        email: lockKey,
+        now,
+        ...this.lockout,
+      });
+      if (failed.lockedUntil && failed.lockedUntil > now) {
+        throw this.lockedException(failed.lockedUntil, now);
+      }
       throw new UnauthorizedException('Credenciais inválidas');
     }
 
-    const passwordValid = await compare(password, user.passwordHash);
-    if (!passwordValid) {
-      throw new UnauthorizedException('Credenciais inválidas');
-    }
-
+    if (attempt) await this.loginAttemptRepository.clear(lockKey);
     return this.issueTokens(user);
+  }
+
+  private lockedException(lockedUntil: Date, now: Date): HttpException {
+    const seconds = Math.max(
+      1,
+      Math.ceil((lockedUntil.getTime() - now.getTime()) / 1000),
+    );
+    const minutes = Math.ceil(seconds / 60);
+    return new HttpException(
+      {
+        code: 'LOGIN_LOCKED',
+        message: `Muitas tentativas incorretas. Por segurança, o acesso está bloqueado. Tente de novo em ${minutes} ${minutes === 1 ? 'minuto' : 'minutos'}.`,
+        details: [{ field: 'retryAfterSeconds', issue: String(seconds) }],
+      },
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
   }
 
   async refresh(refreshToken: string): Promise<TokenPair> {

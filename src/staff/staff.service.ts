@@ -8,6 +8,7 @@ import {
   type User,
 } from '../database/repositories/user.repository';
 import { TeacherAssignmentRepository } from '../database/repositories/teacherAssignment.repository';
+import { LoginAttemptRepository } from '../database/repositories/loginAttempt.repository';
 import { UpdateStaffDto } from './dto/update-staff.dto';
 import { updateAccountDetails } from '../common/utils/update-account-details.util';
 import { UpdateStaffRoleDto } from './dto/update-staff-role.dto';
@@ -49,6 +50,7 @@ export class StaffService {
   constructor(
     private readonly userRepository: UserRepository,
     private readonly teacherAssignmentRepository: TeacherAssignmentRepository,
+    private readonly loginAttemptRepository: LoginAttemptRepository,
   ) {}
 
   // Confere tenant e papel à mão: UserRepository não é TenantScopedRepository.
@@ -70,6 +72,7 @@ export class StaffService {
   ): Promise<PasswordResetResult> {
     return resetAccountPassword(
       this.userRepository,
+      this.loginAttemptRepository,
       await this.findStaffOrFail(schoolId, id),
     );
   }
