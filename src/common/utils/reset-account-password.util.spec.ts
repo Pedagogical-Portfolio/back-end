@@ -52,4 +52,18 @@ describe('resetAccountPassword', () => {
 
     expect(unlock).toHaveBeenCalledWith('fulano@example.com');
   });
+
+  it('ends the open sessions by stamping the cutoff for tokens issued so far', async () => {
+    const { update, run } = build();
+    const before = Date.now();
+
+    await run();
+
+    const [, values] = update.mock.calls[0] as [
+      string,
+      { tokensValidAfter: Date },
+    ];
+    expect(values.tokensValidAfter.getTime()).toBeGreaterThanOrEqual(before);
+    expect(values.tokensValidAfter.getTime()).toBeLessThanOrEqual(Date.now());
+  });
 });

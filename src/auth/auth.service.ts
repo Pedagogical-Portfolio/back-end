@@ -15,6 +15,7 @@ import {
 } from '../database/repositories/user.repository';
 import { PASSWORD_SALT_ROUNDS } from '../common/utils/invite-token.util';
 import { LoginAttemptRepository } from '../database/repositories/loginAttempt.repository';
+import { isSessionRevoked } from './session-validity';
 import {
   normalizeLoginEmail,
   readLoginLockoutConfig,
@@ -136,6 +137,9 @@ export class AuthService {
     const user = await this.userRepository.findById(payload.sub);
     if (!user || user.status !== 'active') {
       throw new UnauthorizedException('Usuário inválido');
+    }
+    if (isSessionRevoked(payload.iat, user)) {
+      throw new UnauthorizedException('Refresh token inválido ou expirado');
     }
 
     return this.issueTokens(user);

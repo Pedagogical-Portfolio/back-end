@@ -32,6 +32,7 @@ async function buildUser(overrides: Partial<User> = {}): Promise<User> {
     schoolId: SCHOOL_ID,
     status: 'active',
     mustChangePassword: false,
+    tokensValidAfter: null,
     createdAt: new Date(),
     ...overrides,
   };
@@ -97,7 +98,9 @@ function buildService(
   } as unknown as UserRepository;
   const loginAttempts = fakeLoginAttempts();
 
+  const verifyAsyncMock = jest.fn();
   const jwtService = {
+    verifyAsync: verifyAsyncMock,
     signAsync: jest.fn().mockImplementation((payload: AccessTokenPayload) => {
       signedPayloads.push(payload);
       return Promise.resolve(`token-${signedPayloads.length}`);
@@ -122,6 +125,7 @@ function buildService(
     signedPayloads,
     userRepository,
     findByEmailMock,
+    verifyAsyncMock,
     loginAttempts,
   };
 }
@@ -147,6 +151,57 @@ describe('AuthService.issueTokens (via login)', () => {
     expect(
       signedPayloads.every((payload) => payload.mustChangePassword === true),
     ).toBe(true);
+  });
+});
+
+describe('AuthService.refresh', () => {
+  const ISSUED_AT = 1_800_000_000;
+
+  function refreshTokenOf(
+    user: User,
+    issuedAt = ISSUED_AT,
+  ): AccessTokenPayload {
+    return {
+      sub: user.id,
+      role: user.role,
+      schoolId: user.schoolId,
+      mustChangePassword: user.mustChangePassword,
+      iat: issuedAt,
+    };
+  }
+
+  it('renews the tokens while no password reset happened after they were issued', async () => {
+    const user = await buildUser();
+    const { service, verifyAsyncMock } = buildService(user);
+    verifyAsyncMock.mockResolvedValue(refreshTokenOf(user));
+
+    await expect(service.refresh('refresh-token')).resolves.toHaveProperty(
+      'accessToken',
+    );
+  });
+
+  it('refuses a refresh token issued before the password was reset', async () => {
+    const user = await buildUser({
+      tokensValidAfter: new Date((ISSUED_AT + 5) * 1000),
+    });
+    const { service, verifyAsyncMock } = buildService(user);
+    verifyAsyncMock.mockResolvedValue(refreshTokenOf(user));
+
+    await expect(service.refresh('refresh-token')).rejects.toMatchObject({
+      status: 401,
+    });
+  });
+
+  it('accepts a refresh token issued after the password was reset', async () => {
+    const user = await buildUser({
+      tokensValidAfter: new Date((ISSUED_AT - 5) * 1000),
+    });
+    const { service, verifyAsyncMock } = buildService(user);
+    verifyAsyncMock.mockResolvedValue(refreshTokenOf(user));
+
+    await expect(service.refresh('refresh-token')).resolves.toHaveProperty(
+      'refreshToken',
+    );
   });
 });
 

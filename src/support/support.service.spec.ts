@@ -1,4 +1,9 @@
 import type { LoginAttemptRepository } from '../database/repositories/loginAttempt.repository';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { SupportService } from './support.service';
 import type {
   UserRepository,
@@ -51,6 +56,90 @@ function buildService(
     findManySupportAccounts,
   };
 }
+
+describe('SupportService users', () => {
+  const SUPPORT_ID = 'support-1';
+
+  function build(found: Partial<User> | undefined) {
+    const findById = jest.fn().mockResolvedValue(found);
+    const update = jest.fn().mockResolvedValue(undefined);
+    const unlock = jest.fn().mockResolvedValue(undefined);
+    const findManyForSupport = jest.fn().mockResolvedValue({
+      data: [],
+      meta: { page: 1, pageSize: 20, total: 0 },
+    });
+    const service = new SupportService(
+      {} as AuditLogRepository,
+      {} as ErrorLogRepository,
+      { findById, update, findManyForSupport } as unknown as UserRepository,
+      { unlock } as unknown as LoginAttemptRepository,
+    );
+    return { service, update, unlock, findManyForSupport };
+  }
+
+  it('lists users with the filters of the query, without any classroom or link scope', async () => {
+    const { service, findManyForSupport } = build(undefined);
+
+    await service.listUsers({
+      page: 2,
+      pageSize: 10,
+      search: 'ana',
+      status: 'active',
+      role: 'guardian',
+    });
+
+    expect(findManyForSupport).toHaveBeenCalledWith(
+      { page: 2, pageSize: 10, sortBy: undefined, sortOrder: undefined },
+      { search: 'ana', status: 'active', role: 'guardian' },
+    );
+  });
+
+  it('resets the password of a non-support user, ending sessions and unlocking the login', async () => {
+    const { service, update, unlock } = build({
+      id: 'teacher-1',
+      name: 'Carla Souza',
+      email: 'Carla@Escola.dev',
+      phone: '(31) 98765-4321',
+      role: 'teacher',
+    });
+
+    const result = await service.resetUserPassword(SUPPORT_ID, 'teacher-1');
+
+    expect(result.temporaryPassword).toBeTruthy();
+    expect(update).toHaveBeenCalledWith(
+      'teacher-1',
+      expect.objectContaining({
+        mustChangePassword: true,
+        tokensValidAfter: expect.any(Date) as Date,
+      }),
+    );
+    expect(unlock).toHaveBeenCalledWith('carla@escola.dev');
+  });
+
+  it('refuses to reset the own password and the password of another support account', async () => {
+    const own = build({ id: SUPPORT_ID, role: 'support' });
+    await expect(
+      own.service.resetUserPassword(SUPPORT_ID, SUPPORT_ID),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    const other = build({ id: 'support-2', role: 'support' });
+    await expect(
+      other.service.resetUserPassword(SUPPORT_ID, 'support-2'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(own.update).not.toHaveBeenCalled();
+    expect(other.update).not.toHaveBeenCalled();
+  });
+
+  it('answers not found for a user that does not exist', async () => {
+    const { service, update } = build(undefined);
+
+    await expect(
+      service.resetUserPassword(SUPPORT_ID, 'ghost'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(update).not.toHaveBeenCalled();
+  });
+});
 
 describe('SupportService.createSupportAccount', () => {
   it('creates a support account with schoolId null and a generated password', async () => {

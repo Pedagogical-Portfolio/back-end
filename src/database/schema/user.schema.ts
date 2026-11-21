@@ -31,5 +31,7 @@ export const users = pgTable('users', {
   status: text('status').notNull().default('active'),
   // true para contas com senha temporária: o login força a troca.
   mustChangePassword: boolean('must_change_password').notNull().default(false),
+  // JWT é stateless: tokens emitidos antes deste instante deixam de valer (redefinição de senha pelo Suporte ou equipe).
+  tokensValidAfter: timestamp('tokens_valid_after'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });

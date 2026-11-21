@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -13,6 +14,7 @@ import {
 } from '../database/repositories/errorLog.repository';
 import {
   UserRepository,
+  type SupportUserRow,
   type User,
 } from '../database/repositories/user.repository';
 import { LoginAttemptRepository } from '../database/repositories/loginAttempt.repository';
@@ -27,6 +29,7 @@ import { ListErrorLogsQueryDto } from './dto/list-error-logs-query.dto';
 import { CreateSupportAccountDto } from './dto/create-support-account.dto';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { UpdateAccountDto } from '../common/dto/update-account.dto';
+import { ListSupportUsersQueryDto } from './dto/list-support-users-query.dto';
 import { updateAccountDetails } from '../common/utils/update-account-details.util';
 import {
   resetAccountPassword,
@@ -42,6 +45,9 @@ export interface PublicSupportAccount {
   status: string;
   createdAt: Date;
 }
+
+// A listagem de usuários não expõe passwordHash nem tokensValidAfter.
+export type PublicSupportUser = SupportUserRow;
 
 export type CreatedSupportAccount = PublicSupportAccount & {
   temporaryPassword: string;
@@ -134,6 +140,47 @@ export class SupportService {
     if (id === currentUserId) {
       throw new BadRequestException(
         'Para a sua própria conta, use "Alterar senha".',
+      );
+    }
+    return resetAccountPassword(
+      this.userRepository,
+      this.loginAttemptRepository,
+      existing,
+    );
+  }
+
+  // Qualquer conta de qualquer escola e perfil, sem filtro por turma ou vínculo (escopo global do Suporte).
+  async listUsers(
+    query: ListSupportUsersQueryDto,
+  ): Promise<PaginatedResult<PublicSupportUser>> {
+    return this.userRepository.findManyForSupport(
+      {
+        page: query.page,
+        pageSize: query.pageSize,
+        sortBy: query.sortBy,
+        sortOrder: query.sortOrder,
+      },
+      { search: query.search, status: query.status, role: query.role },
+    );
+  }
+
+  // Contas de Suporte têm caminho próprio (resetSupportAccountPassword); aqui nunca a própria nem outra.
+  async resetUserPassword(
+    currentUserId: string,
+    id: string,
+  ): Promise<PasswordResetResult> {
+    const existing = await this.userRepository.findById(id);
+    if (!existing) {
+      throw new NotFoundException('Usuário não encontrado');
+    }
+    if (id === currentUserId) {
+      throw new BadRequestException(
+        'Para a sua própria conta, use "Alterar senha".',
+      );
+    }
+    if (existing.role === 'support') {
+      throw new ForbiddenException(
+        'Contas de Suporte são redefinidas em "Contas de Suporte".',
       );
     }
     return resetAccountPassword(

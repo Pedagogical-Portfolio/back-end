@@ -253,6 +253,13 @@
       "when": 1795219269287,
       "tag": "0035_login_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1795220045452,
+      "tag": "0036_users_tokens_valid_after",
+      "breakpoints": true
     }
   ]
 }

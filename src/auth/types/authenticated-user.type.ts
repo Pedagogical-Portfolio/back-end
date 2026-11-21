@@ -16,4 +16,6 @@ export interface AccessTokenPayload {
   role: UserRole;
   schoolId: string | null;
   mustChangePassword: boolean;
+  // Preenchido pelo JWT na emissão (segundos); base da invalidação por redefinição de senha.
+  iat?: number;
 }

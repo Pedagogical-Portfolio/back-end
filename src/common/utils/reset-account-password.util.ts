@@ -30,6 +30,8 @@ export async function resetAccountPassword(
   await userRepository.update(user.id, {
     passwordHash,
     mustChangePassword: true,
+    // Encerra as sessões abertas (access e refresh): quem tinha a senha antiga não segue logado.
+    tokensValidAfter: new Date(),
   });
   // Quem foi trancado por erros de senha volta a entrar com a senha nova.
   await loginAttemptRepository.unlock(normalizeLoginEmail(user.email));

@@ -15,6 +15,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { Audit } from '../common/decorators/audit.decorator';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { SupportService } from './support.service';
+import { ListSupportUsersQueryDto } from './dto/list-support-users-query.dto';
 import { ListAuditLogsQueryDto } from './dto/list-audit-logs-query.dto';
 import { ListErrorLogsQueryDto } from './dto/list-error-logs-query.dto';
 import { ToggleErrorLogStatusDto } from './dto/toggle-error-log-status.dto';
@@ -76,6 +77,27 @@ export class SupportController {
     @Param('id') id: string,
   ) {
     return this.supportService.resetSupportAccountPassword(user.userId, id);
+  }
+
+  @ApiOperation({
+    summary: 'Lista os usuários de todas as escolas e perfis',
+  })
+  @Get('users')
+  listUsers(@Query() query: ListSupportUsersQueryDto) {
+    return this.supportService.listUsers(query);
+  }
+
+  @ApiOperation({
+    summary:
+      'Gera uma senha temporária para qualquer usuário que não seja de Suporte, encerra as sessões dele e remove o bloqueio de login (troca obrigatória no próximo acesso)',
+  })
+  @Audit('User.resetPassword', 'User')
+  @Patch('users/:id/password-reset')
+  resetUserPassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    return this.supportService.resetUserPassword(user.userId, id);
   }
 
   @ApiOperation({ summary: 'Lista as contas de Suporte' })
