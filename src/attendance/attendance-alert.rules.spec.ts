@@ -186,6 +186,12 @@ describe('deriveAttendanceAlerts — consecutive absences', () => {
   });
 });
 
+describe('deriveAttendanceAlerts — no records', () => {
+  it('returns no alerts when the student has no attendance records', () => {
+    expect(deriveAttendanceAlerts([], isSchoolDay, WINDOW_START)).toEqual([]);
+  });
+});
+
 describe('deriveAttendanceAlerts — justified absences', () => {
   it('does not count a justified absence', () => {
     const days = weekdays(5);
@@ -315,6 +321,29 @@ describe('isSameAlertSituation', () => {
   it('treats a run on other dates as a new situation', () => {
     expect(
       isSameAlertSituation(stored, derived('2026-03-16', '2026-03-20')),
+    ).toBe(false);
+  });
+
+  it('treats the term alert as the same situation whatever the dates', () => {
+    const storedTermAlert = {
+      type: 'term_absences',
+      anchorDate: WINDOW_START,
+      lastAbsenceDate: '2026-03-06',
+    };
+
+    expect(
+      isSameAlertSituation(storedTermAlert, {
+        type: 'term_absences',
+        anchorDate: WINDOW_START,
+        lastAbsenceDate: '2026-04-30',
+        absenceCount: 14,
+      }),
+    ).toBe(true);
+  });
+
+  it('treats a run that ended before the stored one began as a new situation', () => {
+    expect(
+      isSameAlertSituation(stored, derived('2026-02-16', '2026-02-20')),
     ).toBe(false);
   });
 
