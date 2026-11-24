@@ -444,16 +444,19 @@ describe('Row Level Security policies (integration)', () => {
       };
       const teacherOfA = await emailOf(fixture.teacherA1);
       const coordinatorOfB = await emailOf(fixture.coordinatorB);
-      for (const email of [teacherOfA, coordinatorOfB, 'ninguem@example.com']) {
+      const seededEmails = [teacherOfA, coordinatorOfB, 'ninguem@example.com'];
+      for (const email of seededEmails) {
         await transaction`
           insert into login_attempts (email, failed_count, locked_until, last_failed_at)
           values (${email}, 5, '2099-01-01', '2098-12-31')
         `;
       }
+      // Só as linhas deste teste: outros testes (e2e, interface) deixam tentativas no mesmo banco.
       const countFor = (profile: Profile) =>
         asProfile(transaction, profile, async (sql) => {
           const [row] = await sql<{ total: number }[]>`
             select count(*)::int as total from login_attempts
+            where email in ${sql(seededEmails)}
           `;
           return row.total;
         });
