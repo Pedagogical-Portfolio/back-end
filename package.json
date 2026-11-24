@@ -15,6 +15,7 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
+    "ui-test:server": "tsx test/prepare-ui-test-database.ts && tsc -p tsconfig.build.json --outDir .ui-test-dist --incremental false && node -r ./test/use-test-database.cjs .ui-test-dist/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",
     "test:watch": "jest --watch",

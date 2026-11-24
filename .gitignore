@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.ui-test-dist/
 /storage/
 coverage/
 *.log
@@ -9,3 +10,4 @@ coverage/
 .env.local
 .env.development
 .env.production
+coverage-e2e/
