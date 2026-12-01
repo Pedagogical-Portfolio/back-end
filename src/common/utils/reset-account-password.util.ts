@@ -15,8 +15,8 @@ export interface PasswordResetResult {
   temporaryPassword: string;
 }
 
-// Esquecimento de senha sem e-mail: quem cria a conta redefine. Mesma regra da criação (decisão do
-// usuário) e troca obrigatória no próximo login, que é o que limita a janela da senha previsível.
+// Não há recuperação por e-mail: quem gerencia a conta redefine. A senha segue a mesma regra da criação,
+// e a troca obrigatória no próximo login limita a janela em que ela é previsível.
 export async function resetAccountPassword(
   userRepository: UserRepository,
   loginAttemptRepository: LoginAttemptRepository,

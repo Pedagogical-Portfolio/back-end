@@ -1,4 +1,4 @@
--- Fatia 2 do RLS. O backend roda cada requisição autenticada como o papel
+-- Políticas do RLS. O backend roda cada requisição autenticada como o papel
 -- restrito app_rls (sem BYPASSRLS), com o contexto do usuário em
 -- app.user_id / app.role / app.school_id (RlsContextInterceptor). Estas
 -- políticas leem esse contexto. Login, aceite de convite, seed e scripts

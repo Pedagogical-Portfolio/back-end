@@ -244,8 +244,8 @@ export class StudentsService {
       'Aluno não encontrado',
     );
 
-    // Inativar encerra a matrícula vigente (decisão do usuário): o aluno sai da chamada e da avaliação e o
-    // histórico fica. Reativar não rematricula; a coordenação escolhe a turma pelo Editar.
+    // Inativar encerra a matrícula vigente: o aluno sai da chamada e da avaliação e o histórico fica.
+    // Reativar não rematricula; a coordenação escolhe a turma pelo Editar.
     return this.transactionManager.run(async (tx) => {
       const student = assertFound(
         await this.studentRepository

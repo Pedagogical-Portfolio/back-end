@@ -22,7 +22,7 @@ ALTER TABLE "attendance_alerts" ADD CONSTRAINT "attendance_alerts_classroom_id_c
 ALTER TABLE "attendance_alerts" ADD CONSTRAINT "attendance_alerts_student_id_students_id_fk" FOREIGN KEY ("student_id") REFERENCES "public"."students"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "attendance_alerts" ADD CONSTRAINT "attendance_alerts_academic_term_id_academic_terms_id_fk" FOREIGN KEY ("academic_term_id") REFERENCES "public"."academic_terms"("id") ON DELETE no action ON UPDATE no action;
 --> statement-breakpoint
--- RLS na própria migration (CLAUDE.md): sem política, a API pública do Supabase leria a tabela inteira.
+-- RLS na própria migration: sem política, a API pública do Supabase leria a tabela inteira.
 ALTER TABLE "attendance_alerts" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint
 CREATE POLICY support_all ON attendance_alerts FOR ALL TO app_rls

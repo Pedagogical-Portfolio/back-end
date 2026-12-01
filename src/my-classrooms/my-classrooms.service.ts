@@ -45,7 +45,7 @@ export class MyClassroomsService {
     const classroomIds = assignments.data.map(
       (assignment) => assignment.classroomId,
     );
-    // Turma inativa some para o professor (decisão do usuário); a coordenação continua vendo tudo dela.
+    // Turma inativa some para o professor; a coordenação continua vendo tudo dela.
     const assignedClassrooms =
       await this.classroomRepository.findManyByIdsInSchool(
         schoolId,

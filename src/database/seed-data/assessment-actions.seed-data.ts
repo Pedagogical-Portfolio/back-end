@@ -142,12 +142,12 @@ export const ASSESSMENT_ACTIONS_SEED: AssessmentActionSeed[] = [
   },
   {
     experienceField: FIELD_ESPACOS,
-    // Corrigido de propósito: o documento traz "NASCIMETNO" (decisão do usuário).
+    // O documento impresso traz "NASCIMETNO"; aqui está corrigido de propósito.
     text: 'RELATA FATOS IMPORTANTES SOBRE SEU NASCIMENTO E DESENVOLVIMENTO, A HISTÓRIA DOS SEUS FAMILIARES E DA SUA COMUNIDADE.',
   },
   {
     experienceField: FIELD_ESPACOS,
-    // "AS" sem crase, como no documento (não alterar grafia sem confirmação).
+    // "AS" sem crase, como no documento.
     text: 'RELACIONA NÚMEROS ATÉ 5 AS SUAS RESPECTIVAS QUANTIDADES E IDENTIFICA O ANTES E O DEPOIS EM UMA SEQUÊNCIA.',
   },
 ];

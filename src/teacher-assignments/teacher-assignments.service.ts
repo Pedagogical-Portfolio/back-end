@@ -145,7 +145,7 @@ export class TeacherAssignmentsService {
     return updated;
   }
 
-  // Uma turma tem um professor só (decisão do usuário): para trocar, encerra-se a atribuição atual.
+  // Uma turma tem um professor só: para trocar, encerra-se a atribuição atual.
   private async assertNotAssignedYet(
     schoolId: string,
     teacherId: string,

@@ -8,7 +8,7 @@ import * as schema from './schema';
 import { users } from './schema';
 import { PASSWORD_SALT_ROUNDS } from '../common/utils/invite-token.util';
 
-// Bootstrap da primeira conta de Suporte em produção (o seed é proibido lá); ver OPERATIONS.md.
+// Cria a primeira conta de Suporte em produção, onde o seed é proibido.
 
 function question(prompt: string): Promise<string> {
   const rl = createInterface({ input: process.stdin, output: process.stdout });

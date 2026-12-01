@@ -14,7 +14,7 @@ function optionalDay(date: string, name: string): NationalHoliday {
   return { date, name, category: 'recess', optional: true };
 }
 
-// Lista fixa e revisada à mão (decisão do usuário): conferir as datas móveis e acrescentar o ano seguinte antes de dezembro.
+// Lista fixa e revisada à mão: conferir as datas móveis e acrescentar o ano seguinte antes de dezembro.
 export const NATIONAL_HOLIDAYS_BY_YEAR: Record<number, NationalHoliday[]> = {
   2026: [
     holiday('2026-01-01', 'Confraternização Universal'),

@@ -195,7 +195,7 @@ export class AcademicYearsService {
       id,
     );
     // Etapas que continuam dentro do período ficam como estão (podem ter sido ajustadas à mão);
-    // se alguma sair, as 3 são redistribuídas como na criação (decisão do usuário).
+    // se alguma sair, as 3 são redistribuídas como na criação.
     const termsOutOfRange = existingTerms.some(
       (term) => term.startDate < startDate || term.endDate > endDate,
     );

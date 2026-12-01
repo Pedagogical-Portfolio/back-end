@@ -1,12 +1,12 @@
--- Fatia 1 do RLS: fechar a API REST pública do Supabase (PostgREST/chave
+-- Fecha a API REST pública do Supabase (PostgREST/chave
 -- anon). O frontend nunca usa essa API — só o backend acessa o banco, como
 -- dono das tabelas, e dono não é afetado por RLS sem FORCE. Ligar RLS sem
 -- nenhuma política para anon/authenticated = a API pública não enxerga nem
--- grava nada. As políticas por escola/perfil vêm na Fatia 2.
+-- grava nada. As políticas por escola e perfil vêm na migration 0028.
 
 -- Todas as tabelas de public, inclusive as que existirem quando esta
 -- migration rodar. Tabela criada depois precisa ligar RLS na própria
--- migration (regra do CLAUDE.md; o teste rls-enabled.spec.ts pega o esquecimento).
+-- migration (o teste rls-enabled.spec.ts pega o esquecimento).
 DO $$
 DECLARE
   table_record record;

@@ -153,7 +153,7 @@ export class AssessmentsService {
     );
   }
 
-  // Etapa futura ainda não aceita lançamento; etapa encerrada aceita, para registrar o que foi avaliado em outro sistema (decisão do usuário).
+  // Etapa futura ainda não aceita lançamento; a encerrada aceita, para registrar o que foi avaliado em outro sistema.
   private assertTermHasStarted(term: AcademicTerm): void {
     const startDate = term.startDate.toISOString().slice(0, 10);
     if (todayDateString() < startDate) {

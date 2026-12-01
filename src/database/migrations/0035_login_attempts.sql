@@ -8,7 +8,7 @@ CREATE TABLE "login_attempts" (
 );
 
 --> statement-breakpoint
--- RLS na própria migration (CLAUDE.md). O login roda como dono da tabela (antes de haver usuário no
+-- RLS na própria migration. O login roda como dono da tabela (antes de haver usuário no
 -- contexto), então não precisa de política. Nenhum perfil lê o contador; só o Suporte tem acesso direto.
 ALTER TABLE "login_attempts" ENABLE ROW LEVEL SECURITY;
 --> statement-breakpoint

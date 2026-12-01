@@ -20,7 +20,6 @@ import {
   type PasswordResetResult,
 } from '../common/utils/reset-account-password.util';
 
-// Projeção explícita: nunca expõe passwordHash.
 export interface PublicCoordinator {
   id: string;
   name: string;

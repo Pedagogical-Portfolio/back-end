@@ -11,7 +11,7 @@ export const notifications = pgTable('notifications', {
   userId: uuid('user_id')
     .notNull()
     .references(() => users.id),
-  // 'report_cycle_created' | 'report_submission_returned' | 'report_submission_submitted'
+  // 'report_cycle_created' | 'report_submission_returned' | 'report_submission_submitted' | 'attendance_alert'
   type: text('type').notNull(),
   title: text('title').notNull(),
   body: text('body').notNull(),

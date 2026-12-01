@@ -42,7 +42,6 @@ export interface ConfirmationProgress {
 }
 
 export type AnnouncementWithProgress = Announcement & {
-  // null quando o comunicado não exige confirmação.
   confirmationProgress: ConfirmationProgress | null;
 };
 
@@ -232,7 +231,7 @@ export class AnnouncementsService {
     return announcement;
   }
 
-  // Retirar é definitivo (decisão do usuário: sem edição); o comunicado some para quem lê e fica na auditoria.
+  // Retirar é definitivo e não há edição: o comunicado some para quem lê e fica na auditoria.
   async withdraw(
     schoolId: string,
     user: AuthenticatedUser,

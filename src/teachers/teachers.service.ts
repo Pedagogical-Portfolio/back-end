@@ -8,7 +8,6 @@ import { createStaffAccount } from '../common/utils/create-staff-account.util';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { CreateTeacherDto } from './dto/create-teacher.dto';
 
-// Projeção explícita: nunca expõe passwordHash.
 export interface PublicTeacher {
   id: string;
   name: string;

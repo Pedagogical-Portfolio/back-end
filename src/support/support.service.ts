@@ -46,7 +46,6 @@ export interface PublicSupportAccount {
   createdAt: Date;
 }
 
-// A listagem de usuários não expõe passwordHash nem tokensValidAfter.
 export type PublicSupportUser = SupportUserRow;
 
 export type CreatedSupportAccount = PublicSupportAccount & {

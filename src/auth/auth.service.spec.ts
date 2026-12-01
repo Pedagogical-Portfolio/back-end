@@ -45,7 +45,7 @@ interface StoredAttempt {
   lastFailedAt: Date;
 }
 
-// Banco de brinquedo com a mesma regra do repositório real (a regra SQL é testada no e2e, contra o Postgres).
+// Repositório falso com a mesma regra do real; o SQL em si é testado no e2e, contra o Postgres.
 function fakeLoginAttempts() {
   const rows = new Map<string, StoredAttempt>();
   return {

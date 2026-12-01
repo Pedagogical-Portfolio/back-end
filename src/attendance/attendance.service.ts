@@ -63,7 +63,7 @@ function touchesDay(exception: CalendarExceptionView, date: string): boolean {
   return exception.startDate <= date && exception.endDate >= date;
 }
 
-// Fonte única de "este dia é letivo" — nunca reimplementar no frontend.
+// Única regra de "este dia é letivo"; o frontend só exibe o resultado.
 export function classifyDay(
   date: string,
   exceptions: CalendarExceptionView[],
@@ -288,7 +288,7 @@ export class AttendanceService {
     };
   }
 
-  // Chamada parcial é permitida e dia não letivo não bloqueia (decisão do usuário).
+  // Chamada parcial é permitida, e dia não letivo não bloqueia o registro.
   async saveDailyAttendance(
     schoolId: string,
     teacherId: string,

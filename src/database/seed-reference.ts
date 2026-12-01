@@ -5,7 +5,7 @@ import * as schema from './schema';
 import type { DrizzleDatabase } from './database.types';
 import { seedReferenceData } from './reference-data.seeder';
 
-// Catálogos que o sistema precisa e que, fora do seed de dev, ninguém cria: rodar uma vez em cada ambiente novo (OPERATIONS.md).
+// Catálogos que o sistema exige e que só o seed de desenvolvimento cria: rodar uma vez em cada ambiente novo.
 async function main(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {

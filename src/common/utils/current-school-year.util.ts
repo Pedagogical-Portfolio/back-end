@@ -12,7 +12,7 @@ export function currentSchoolYear(now: Date = new Date()): number {
   );
 }
 
-// Cadastro novo (ano letivo e turma) só no ano corrente (decisão do usuário); anos antigos ficam só para consulta e correção.
+// Ano letivo e turma novos só no ano corrente; anos antigos ficam para consulta e correção.
 export function assertCurrentSchoolYear(
   year: number,
   now: Date = new Date(),

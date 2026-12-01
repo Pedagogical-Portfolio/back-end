@@ -33,7 +33,6 @@ export const assessmentEntries = pgTable(
     // 'C' | 'PC' | 'NC' (Consolidado / Parcialmente Consolidado / Não Consolidado) ou 'NA'
     // (Não avaliado: decisão explícita do professor, diferente de não ter lançamento).
     situation: text('situation').notNull(),
-    // Obrigatória se, e somente se, situation = 'NA'.
     justification: text('justification'),
     filledById: uuid('filled_by_id')
       .notNull()
