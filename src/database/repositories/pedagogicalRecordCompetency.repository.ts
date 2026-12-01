@@ -4,8 +4,6 @@ import { pedagogicalRecordCompetencies, bnccCompetencies } from '../schema';
 import type { DrizzleDatabase } from '../database.types';
 import { DATABASE_CONNECTION } from '../database.constants';
 
-export type PedagogicalRecordCompetency =
-  typeof pedagogicalRecordCompetencies.$inferSelect;
 export type NewPedagogicalRecordCompetency =
   typeof pedagogicalRecordCompetencies.$inferInsert;
 

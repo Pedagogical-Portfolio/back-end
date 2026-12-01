@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, ilike, type SQL } from 'drizzle-orm';
+import { and, eq, ilike, type SQL } from 'drizzle-orm';
 import { ActivatableRepository } from './activatable.repository';
 import type { PaginatedResult, PaginationParams } from './drizzle.repository';
 import { schools } from '../schema';
@@ -31,14 +31,6 @@ export class SchoolRepository extends ActivatableRepository<
       .where(eq(schools.cnpj, cnpj))
       .limit(1);
     return school;
-  }
-
-  async findManyActive(): Promise<School[]> {
-    return this.db
-      .select()
-      .from(schools)
-      .where(eq(schools.status, 'active'))
-      .orderBy(asc(schools.name));
   }
 
   findManyFiltered(

@@ -18,14 +18,6 @@ export type AssessmentSituation = (typeof ASSESSMENT_SITUATIONS)[number];
 export const NOT_ASSESSED_SITUATION: AssessmentSituation = 'NA';
 export const ASSESSMENT_JUSTIFICATION_MAX_LENGTH = 500;
 
-export const ASSESSMENT_SITUATION_LABELS: Record<AssessmentSituation, string> =
-  {
-    C: 'Consolidado',
-    PC: 'Parcialmente Consolidado',
-    NC: 'Não Consolidado',
-    NA: 'Não avaliado',
-  };
-
 // Regra dos dois lados: obrigatória se, e somente se, a situação for "Não avaliado". O banco impõe a mesma regra.
 function JustificationMatchesSituation() {
   return function (target: object, propertyName: string) {

@@ -86,17 +86,16 @@ const teacher: AuthenticatedUser = {
 
 describe('CalendarEventsService.create', () => {
   it('lets the coordinator create any category for any audience', async () => {
-    const { service, calendarEventRepository, classroomRepository } =
-      buildService({
-        calendarEventRepository: {
-          createInSchool: jest.fn().mockResolvedValue({ id: 'event-1' }),
-        },
-        classroomRepository: {
-          findManyByIdsInSchool: jest
-            .fn()
-            .mockResolvedValue([{ id: 'classroom-1', name: 'Jardim I' }]),
-        },
-      });
+    const { service, calendarEventRepository } = buildService({
+      calendarEventRepository: {
+        createInSchool: jest.fn().mockResolvedValue({ id: 'event-1' }),
+      },
+      classroomRepository: {
+        findManyByIdsInSchool: jest
+          .fn()
+          .mockResolvedValue([{ id: 'classroom-1', name: 'Jardim I' }]),
+      },
+    });
 
     const result = await service.create(SCHOOL_ID, coordinator, {
       title: 'Festa junina',
@@ -348,11 +347,7 @@ describe('CalendarEventsService.update / toggleStatus', () => {
   });
 
   it('lets a teacher update their own event to a classroom they do teach', async () => {
-    const {
-      service,
-      calendarEventRepository,
-      calendarEventClassroomRepository,
-    } = buildService({
+    const { service, calendarEventClassroomRepository } = buildService({
       calendarEventRepository: {
         findByIdInSchool: jest.fn().mockResolvedValue({
           id: 'event-1',

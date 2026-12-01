@@ -22,23 +22,6 @@ export class GuardianLinkRepository extends TenantScopedRepository<
     status: guardianLinks.status,
   };
 
-  async findActiveForGuardianAndStudent(
-    schoolId: string,
-    guardianId: string,
-    studentId: string,
-  ): Promise<GuardianLink | undefined> {
-    const result = await this.findMany({
-      where: and(
-        eq(guardianLinks.schoolId, schoolId),
-        eq(guardianLinks.guardianId, guardianId),
-        eq(guardianLinks.studentId, studentId),
-        eq(guardianLinks.status, 'active'),
-      ),
-      pageSize: 1,
-    });
-    return result.data[0];
-  }
-
   // Não é tenant-scoped: o responsável pode ter filhos em escolas diferentes.
   async findActiveForGuardian(guardianId: string): Promise<GuardianLink[]> {
     const result = await this.findMany({

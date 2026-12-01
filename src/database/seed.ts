@@ -473,7 +473,7 @@ async function seed() {
   console.log('Criando registros pedagógicos de exemplo ("Novo registro")...');
 
   const recordInsertValues: (typeof pedagogicalRecords.$inferInsert)[] =
-    studentDefs.map((definition, index) => {
+    studentDefs.map((_, index) => {
       const isInformative = index === studentDefs.length - 1;
       return {
         description: isInformative
