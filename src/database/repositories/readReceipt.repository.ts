@@ -3,14 +3,22 @@ import { and, eq } from 'drizzle-orm';
 import { readReceipts } from '../schema';
 import type { DrizzleDatabase } from '../database.types';
 import { DATABASE_CONNECTION } from '../database.constants';
+import { currentRequestTransaction } from '../rls-context';
 
 export type ReadReceipt = typeof readReceipts.$inferSelect;
 
 @Injectable()
 export class ReadReceiptRepository {
+  private pinnedDb?: DrizzleDatabase;
+
   constructor(
-    @Inject(DATABASE_CONNECTION) private readonly db: DrizzleDatabase,
+    @Inject(DATABASE_CONNECTION) private readonly baseDb: DrizzleDatabase,
   ) {}
+
+  // Transação explícita > transação da requisição (com RLS) > pool como dono.
+  private get db(): DrizzleDatabase {
+    return this.pinnedDb ?? currentRequestTransaction() ?? this.baseDb;
+  }
 
   async findOne(
     announcementId: string,
