@@ -260,6 +260,13 @@
       "when": 1795220045452,
       "tag": "0036_users_tokens_valid_after",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796497904561,
+      "tag": "0037_academic_year_term_division",
+      "breakpoints": true
     }
   ]
 }

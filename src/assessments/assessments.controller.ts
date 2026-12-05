@@ -76,7 +76,7 @@ export class AssessmentsController {
   }
 
   @ApiOperation({
-    summary: 'Relatório oficial de um aluno (3 etapas lado a lado)',
+    summary: 'Relatório oficial de um aluno (etapas ou bimestres lado a lado)',
   })
   @Get('students/:studentId/official-report')
   buildOfficialReport(

@@ -116,6 +116,69 @@ describe('Academic structure (e2e): AcademicYear + Classroom', () => {
     ]);
   });
 
+  it('divides the year in 4 bimesters when asked, and keeps that division when the year is edited', async () => {
+    const window = quietWindow();
+    const shrunkEndDate = window.endDate.endsWith('06-15')
+      ? `${TEST_YEAR}-05-31`
+      : `${TEST_YEAR}-11-30`;
+    const createResponse = await request(app.getHttpServer())
+      .post('/academic-years')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ year: TEST_YEAR, ...window, termDivision: 'bimester' })
+      .expect(201);
+    const academicYear = (
+      createResponse.body as DataBody<
+        AcademicYearData & { termDivision: string }
+      >
+    ).data;
+    expect(academicYear.termDivision).toBe('bimester');
+
+    const readTerms = async () =>
+      (
+        (
+          await request(app.getHttpServer())
+            .get('/assessments/terms')
+            .query({ academicYearId: academicYear.id })
+            .set('Authorization', `Bearer ${token}`)
+            .expect(200)
+        ).body as DataBody<(AcademicTermData & { endDate: string })[]>
+      ).data;
+
+    const terms = await readTerms();
+    expect(terms.map((term) => term.ordinal)).toEqual([1, 2, 3, 4]);
+    expect(terms.map((term) => term.label)).toEqual([
+      '1º Bimestre',
+      '2º Bimestre',
+      '3º Bimestre',
+      '4º Bimestre',
+    ]);
+
+    // A divisão não muda depois de criada: o campo enviado na edição é ignorado.
+    await request(app.getHttpServer())
+      .patch(`/academic-years/${academicYear.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ termDivision: 'term', endDate: shrunkEndDate })
+      .expect(200);
+    const afterEdit = await readTerms();
+    expect(afterEdit).toHaveLength(4);
+    expect(afterEdit[3].endDate.slice(0, 10)).toBe(shrunkEndDate);
+    const fetched = await request(app.getHttpServer())
+      .get(`/academic-years/${academicYear.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .expect(200);
+    expect(
+      (fetched.body as DataBody<{ termDivision: string }>).data.termDivision,
+    ).toBe('bimester');
+  });
+
+  it('refuses a division that does not exist', async () => {
+    await request(app.getHttpServer())
+      .post('/academic-years')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ year: TEST_YEAR, ...quietWindow(), termDivision: 'semester' })
+      .expect(400);
+  });
+
   it('redistributes the terms when the academic year shrinks, and rejects an inverted period', async () => {
     const window = quietWindow();
     const shrunkEndDate = window.endDate.endsWith('06-15')

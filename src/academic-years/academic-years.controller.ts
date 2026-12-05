@@ -68,7 +68,8 @@ export class AcademicYearsController {
   }
 
   @ApiOperation({
-    summary: 'Ajusta as datas das 3 etapas do ano letivo, todas de uma vez',
+    summary:
+      'Ajusta as datas das etapas (ou bimestres) do ano letivo, todas de uma vez',
   })
   @Audit('AcademicYear.updateTerms', 'AcademicYear')
   @Patch(':id/terms')

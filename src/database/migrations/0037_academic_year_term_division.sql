@@ -1,0 +1,2 @@
+ALTER TABLE "academic_years" ADD COLUMN "term_division" text DEFAULT 'term' NOT NULL;--> statement-breakpoint
+ALTER TABLE "academic_years" ADD CONSTRAINT "academic_years_term_division_valid" CHECK ("academic_years"."term_division" in ('term', 'bimester'));

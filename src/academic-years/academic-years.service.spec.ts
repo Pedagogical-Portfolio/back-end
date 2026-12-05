@@ -154,6 +154,58 @@ describe('AcademicYearsService.create', () => {
     ]);
   });
 
+  it('divides the year in terms when no division is chosen', async () => {
+    const { service, academicYearRepository } = buildService({
+      academicYearRepository: {
+        createInSchool: jest.fn().mockResolvedValue({ id: 'ay-1', year: 2026 }),
+      },
+    });
+
+    await service.create(SCHOOL_ID, USER_ID, {
+      year: 2026,
+      startDate: '2026-01-01',
+      endDate: '2026-01-31',
+    });
+
+    expect(academicYearRepository.createInSchool).toHaveBeenCalledWith(
+      SCHOOL_ID,
+      expect.objectContaining({ termDivision: 'term' }),
+    );
+  });
+
+  it('generates 4 bimesters when the year is divided in bimesters', async () => {
+    const { service, academicYearRepository, academicTermRepository } =
+      buildService({
+        academicYearRepository: {
+          createInSchool: jest
+            .fn()
+            .mockResolvedValue({ id: 'ay-1', year: 2026 }),
+        },
+      });
+
+    await service.create(SCHOOL_ID, USER_ID, {
+      year: 2026,
+      startDate: '2026-01-01',
+      endDate: '2026-01-31',
+      termDivision: 'bimester',
+    });
+
+    expect(academicYearRepository.createInSchool).toHaveBeenCalledWith(
+      SCHOOL_ID,
+      expect.objectContaining({ termDivision: 'bimester' }),
+    );
+    expect(academicTermRepository.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ ordinal: 1, label: '1º Bimestre' }),
+      expect.objectContaining({ ordinal: 2, label: '2º Bimestre' }),
+      expect.objectContaining({ ordinal: 3, label: '3º Bimestre' }),
+      expect.objectContaining({
+        ordinal: 4,
+        label: '4º Bimestre',
+        endDate: new Date('2026-01-31T00:00:00.000Z'),
+      }),
+    ]);
+  });
+
   it('syncs report cycles from the freshly created terms', async () => {
     const created = {
       id: 'ay-1',
@@ -216,6 +268,7 @@ describe('AcademicYearsService.update', () => {
     id: 'ay-1',
     year: 2026,
     status: 'active',
+    termDivision: 'term',
     startDate: new Date('2026-02-01'),
     endDate: new Date('2026-12-15'),
   };
@@ -306,6 +359,49 @@ describe('AcademicYearsService.update', () => {
       expect.objectContaining({ endDate: new Date('2026-11-30') }),
     );
     expect(syncFromTerms).toHaveBeenCalled();
+  });
+
+  it('redistributes the 4 bimesters when the year uses bimesters', async () => {
+    const bimesterYear = { ...current, termDivision: 'bimester' };
+    const bimesters = [1, 2, 3, 4].map((ordinal) => ({
+      id: `b${ordinal}`,
+      ordinal,
+      label: `${ordinal}º Bimestre`,
+      startDate: new Date('2026-02-01'),
+      endDate: new Date('2026-12-15'),
+    }));
+    const update = jest.fn((id: string, values: object) =>
+      Promise.resolve({
+        ...bimesters.find((term) => term.id === id),
+        ...values,
+      }),
+    );
+    const { service } = buildService({
+      academicYearRepository: {
+        findByIdInSchool: jest.fn().mockResolvedValue(bimesterYear),
+        updateInSchool: jest
+          .fn()
+          .mockResolvedValue({
+            ...bimesterYear,
+            endDate: new Date('2026-11-30'),
+          }),
+      },
+      academicTermRepository: {
+        findByAcademicYear: jest.fn().mockResolvedValue(bimesters),
+        update: update as unknown as AcademicTermRepository['update'],
+      },
+    });
+
+    const result = await service.update(SCHOOL_ID, 'ay-1', USER_ID, {
+      endDate: '2026-11-30',
+    });
+
+    expect(result.termsRedistributed).toBe(true);
+    expect(update).toHaveBeenCalledTimes(4);
+    expect(update).toHaveBeenLastCalledWith(
+      'b4',
+      expect.objectContaining({ endDate: new Date('2026-11-30') }),
+    );
   });
 
   it('rejects an end date before the start date', async () => {
@@ -568,6 +664,52 @@ describe('AcademicYearsService.updateTerms', () => {
 
     expect(academicTermRepository.update).toHaveBeenCalledTimes(3);
     expect(result.map((term) => term.ordinal)).toEqual([1, 2, 3]);
+  });
+
+  describe('in a year divided in bimesters', () => {
+    const bimesters = [1, 2, 3, 4].map((ordinal) => ({
+      id: `bim-${ordinal}`,
+      ordinal,
+      label: `${ordinal}º Bimestre`,
+      academicYearId: 'ay-1',
+      startDate: new Date('2026-02-01'),
+      endDate: new Date('2026-12-15'),
+    }));
+
+    it('updates the 4 bimesters when the new dates are sequential', async () => {
+      const { service, academicTermRepository } = buildTermsService(bimesters);
+
+      const result = await service.updateTerms(SCHOOL_ID, 'ay-1', USER_ID, {
+        terms: [
+          { id: 'bim-1', startDate: '2026-02-01', endDate: '2026-04-15' },
+          { id: 'bim-2', startDate: '2026-04-15', endDate: '2026-06-30' },
+          { id: 'bim-3', startDate: '2026-08-01', endDate: '2026-10-01' },
+          { id: 'bim-4', startDate: '2026-10-01', endDate: '2026-12-15' },
+        ],
+      });
+
+      expect(academicTermRepository.update).toHaveBeenCalledTimes(4);
+      expect(result.map((term) => term.label)).toEqual([
+        '1º Bimestre',
+        '2º Bimestre',
+        '3º Bimestre',
+        '4º Bimestre',
+      ]);
+    });
+
+    it('rejects when fewer periods than the year has are sent', async () => {
+      const { service } = buildTermsService(bimesters);
+
+      await expect(
+        service.updateTerms(SCHOOL_ID, 'ay-1', USER_ID, {
+          terms: [
+            { id: 'bim-1', startDate: '2026-02-01', endDate: '2026-05-01' },
+            { id: 'bim-2', startDate: '2026-05-01', endDate: '2026-09-01' },
+            { id: 'bim-3', startDate: '2026-09-01', endDate: '2026-12-15' },
+          ],
+        }),
+      ).rejects.toThrow('Envie os 4 períodos do ano letivo.');
+    });
   });
 
   it('syncs report cycles from the freshly updated terms', async () => {

@@ -15,6 +15,10 @@ import { TransactionManager } from '../database/transaction-manager';
 import { ListQueryDto } from '../common/dto/list-query.dto';
 import { assertFound } from '../common/utils/assert-found.util';
 import { generateAcademicTerms } from '../common/utils/generate-academic-terms.util';
+import {
+  DEFAULT_TERM_DIVISION,
+  type TermDivision,
+} from '../common/utils/term-division';
 import { CreateAcademicYearDto } from './dto/create-academic-year.dto';
 import { UpdateAcademicYearDto } from './dto/update-academic-year.dto';
 import { UpdateAcademicYearTermsDto } from './dto/update-academic-year-terms.dto';
@@ -114,11 +118,18 @@ export class AcademicYearsService {
     assertCurrentSchoolYear(dto.year);
     assertCurrentSchoolYear(Number(dto.startDate.slice(0, 4)));
 
+    const termDivision = dto.termDivision ?? DEFAULT_TERM_DIVISION;
+
     const { academicYear: created, terms } = await this.transactionManager.run(
       async (tx) => {
         const academicYear = await this.academicYearRepository
           .withTransaction(tx)
-          .createInSchool(schoolId, { year: dto.year, startDate, endDate });
+          .createInSchool(schoolId, {
+            year: dto.year,
+            startDate,
+            endDate,
+            termDivision,
+          });
 
         await this.academicYearRepository
           .withTransaction(tx)
@@ -127,11 +138,13 @@ export class AcademicYearsService {
         const createdTerms = await this.academicTermRepository
           .withTransaction(tx)
           .createMany(
-            generateAcademicTerms(startDate, endDate).map((term) => ({
-              schoolId,
-              academicYearId: academicYear.id,
-              ...term,
-            })),
+            generateAcademicTerms(startDate, endDate, termDivision).map(
+              (term) => ({
+                schoolId,
+                academicYearId: academicYear.id,
+                ...term,
+              }),
+            ),
           );
 
         return { academicYear, terms: createdTerms };
@@ -195,7 +208,7 @@ export class AcademicYearsService {
       id,
     );
     // Etapas que continuam dentro do período ficam como estão (podem ter sido ajustadas à mão);
-    // se alguma sair, as 3 são redistribuídas como na criação.
+    // se alguma sair, todas são redistribuídas como na criação.
     const termsOutOfRange = existingTerms.some(
       (term) => term.startDate < startDate || term.endDate > endDate,
     );
@@ -210,7 +223,11 @@ export class AcademicYearsService {
       if (!termsOutOfRange) {
         return { updated: row, terms: existingTerms };
       }
-      const generated = generateAcademicTerms(startDate, endDate);
+      const generated = generateAcademicTerms(
+        startDate,
+        endDate,
+        current.termDivision as TermDivision,
+      );
       const rows: AcademicTerm[] = [];
       for (const term of [...existingTerms].sort(
         (a, b) => a.ordinal - b.ordinal,
@@ -280,14 +297,16 @@ export class AcademicYearsService {
     return updated;
   }
 
-  // As 3 etapas são validadas juntas: o fim de uma limita o início da seguinte.
+  // Os períodos do ano são validados juntos: o fim de um limita o início do seguinte.
   resolveTermUpdates(
     academicYear: AcademicYear,
     existingTerms: AcademicTerm[],
     incoming: { id: string; startDate: Date; endDate: Date }[],
   ): AcademicTerm[] {
     if (existingTerms.length !== incoming.length) {
-      throw new BadRequestException('Envie as 3 etapas do ano letivo.');
+      throw new BadRequestException(
+        `Envie os ${existingTerms.length} períodos do ano letivo.`,
+      );
     }
 
     const resolved = existingTerms
@@ -295,7 +314,7 @@ export class AcademicYearsService {
         const found = incoming.find((item) => item.id === term.id);
         if (!found) {
           throw new BadRequestException(
-            'Uma das etapas enviadas não pertence a este ano letivo.',
+            'Um dos períodos enviados não pertence a este ano letivo.',
           );
         }
         return { ...term, startDate: found.startDate, endDate: found.endDate };

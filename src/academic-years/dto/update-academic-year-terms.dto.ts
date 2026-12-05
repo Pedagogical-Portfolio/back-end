@@ -27,7 +27,7 @@ export class UpdateAcademicYearTermsDto {
   @ApiProperty({ type: [AcademicTermDatesDto] })
   @IsArray()
   @ArrayMinSize(3)
-  @ArrayMaxSize(3)
+  @ArrayMaxSize(4)
   @ValidateNested({ each: true })
   @Type(() => AcademicTermDatesDto)
   terms: AcademicTermDatesDto[];

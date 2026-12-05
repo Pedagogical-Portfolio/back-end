@@ -9,7 +9,7 @@ import {
 import { schools } from './school.schema';
 import { academicYears } from './academicYear.schema';
 
-// Etapa é entidade própria: cada avaliação aponta para a etapa em que foi lançada (o relatório mostra as 3 lado a lado).
+// Etapa é entidade própria: cada avaliação aponta para a etapa em que foi lançada (o relatório mostra todas lado a lado).
 export const academicTerms = pgTable(
   'academic_terms',
   {

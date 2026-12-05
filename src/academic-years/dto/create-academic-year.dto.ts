@@ -1,5 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsDateString, IsInt, Min } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsDateString, IsIn, IsInt, IsOptional, Min } from 'class-validator';
+import {
+  TERM_DIVISIONS,
+  type TermDivision,
+} from '../../common/utils/term-division';
 
 export class CreateAcademicYearDto {
   @ApiProperty({ minimum: 2000 })
@@ -14,4 +18,9 @@ export class CreateAcademicYearDto {
   @ApiProperty()
   @IsDateString()
   endDate: string;
+
+  @ApiPropertyOptional({ enum: TERM_DIVISIONS, default: 'term' })
+  @IsOptional()
+  @IsIn(TERM_DIVISIONS)
+  termDivision?: TermDivision;
 }
