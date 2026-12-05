@@ -6,6 +6,7 @@ import postgres from 'postgres';
 import { Workbook } from 'exceljs';
 import { AppModule } from '../src/app.module';
 import { validationExceptionFactory } from '../src/common/validation-exception.factory';
+import { TEST_YEAR, quietWindow } from './school-year';
 
 const SEEDED_COORDINATOR_EMAIL = 'coordenador@escola-piloto.dev';
 const SEEDED_COORDINATOR_PASSWORD = 'coordinator123';
@@ -99,9 +100,20 @@ describe('Student import (e2e)', () => {
       .get('/academic-years')
       .set('Authorization', auth)
       .expect(200);
-    const [academicYear] = (
-      years.body as DataBody<{ id: string; status: string }[]>
-    ).data.filter((year) => year.status === 'active');
+    // A ordem das suítes varia entre execuções e outras podem deixar todos os anos inativos.
+    const academicYear =
+      (years.body as DataBody<{ id: string; status: string }[]>).data.find(
+        (year) => year.status === 'active',
+      ) ??
+      (
+        (
+          await request(server)
+            .post('/academic-years')
+            .set('Authorization', auth)
+            .send({ year: TEST_YEAR, ...quietWindow() })
+            .expect(201)
+        ).body as DataBody<{ id: string; status: string }>
+      ).data;
 
     await request(server)
       .post('/students/import/confirm')
