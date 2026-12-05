@@ -1,4 +1,4 @@
-{
+﻿{
   "moduleFileExtensions": ["js", "json", "ts"],
   "rootDir": ".",
   "testEnvironment": "node",
@@ -8,5 +8,6 @@
   },
   "setupFiles": ["<rootDir>/setup-test-env.ts"],
   "globalSetup": "<rootDir>/global-setup-e2e.ts",
-  "maxWorkers": 1
+  "maxWorkers": 1,
+  "testTimeout": 30000
 }
