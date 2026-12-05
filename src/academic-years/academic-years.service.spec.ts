@@ -379,12 +379,10 @@ describe('AcademicYearsService.update', () => {
     const { service } = buildService({
       academicYearRepository: {
         findByIdInSchool: jest.fn().mockResolvedValue(bimesterYear),
-        updateInSchool: jest
-          .fn()
-          .mockResolvedValue({
-            ...bimesterYear,
-            endDate: new Date('2026-11-30'),
-          }),
+        updateInSchool: jest.fn().mockResolvedValue({
+          ...bimesterYear,
+          endDate: new Date('2026-11-30'),
+        }),
       },
       academicTermRepository: {
         findByAcademicYear: jest.fn().mockResolvedValue(bimesters),
