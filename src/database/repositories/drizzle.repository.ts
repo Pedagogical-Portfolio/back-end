@@ -119,6 +119,10 @@ export abstract class DrizzleRepository<
     id: string,
     values: Partial<TInsert>,
   ): Promise<TSelect | undefined> {
+    // O Drizzle recusa um UPDATE sem colunas: quando nada muda, devolve a linha como está.
+    if (Object.keys(values).length === 0) {
+      return this.findById(id);
+    }
     const [row] = await this.db
       .update(this.table)
       .set(values as never)
