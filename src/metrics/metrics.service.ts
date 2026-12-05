@@ -13,6 +13,7 @@ import { ReportSubmissionRepository } from '../database/repositories/reportSubmi
 import { ReportCycleRepository } from '../database/repositories/reportCycle.repository';
 import { resolveClassroomNameMap } from '../common/utils/resolve-classroom-names.util';
 import { assertFound } from '../common/utils/assert-found.util';
+import { isPastDueDate } from '../common/utils/today-date.util';
 import { MetricsFilterQueryDto } from './dto/metrics-filter-query.dto';
 import { StudentsWithoutRecordsQueryDto } from './dto/students-without-records-query.dto';
 import { ClassroomActivityQueryDto } from './dto/classroom-activity-query.dto';
@@ -509,7 +510,7 @@ export class MetricsService {
       ),
       'Relatório da etapa não encontrado',
     );
-    const isLate = cycle.dueDate.getTime() < Date.now();
+    const isLate = isPastDueDate(cycle.dueDate);
 
     const submissions = await this.reportSubmissionRepository.findManyFiltered(
       schoolId,

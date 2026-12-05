@@ -22,6 +22,7 @@ import {
 import { ConfirmImportDto } from './dto/confirm-import.dto';
 import { assertCurrentSchoolYear } from '../common/utils/current-school-year.util';
 import { normalizeBrazilianPhone } from '../common/utils/phone.util';
+import { todayDateString } from '../common/utils/today-date.util';
 
 export type { ImportRowError };
 
@@ -265,7 +266,7 @@ export class StudentImportService {
 
     const rows: ParsedStudentRow[] = [];
     const rowErrors: ImportRowError[] = [];
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayDateString();
     const seenRegistrations = new Map<string, number>();
     let totalRows = 0;
 

@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 
 // O servidor roda em UTC: sem o fuso da escola, a noite de 31/12 já contaria como o ano seguinte.
-const SCHOOL_TIME_ZONE = 'America/Sao_Paulo';
+export const SCHOOL_TIME_ZONE = 'America/Sao_Paulo';
 
 export function currentSchoolYear(now: Date = new Date()): number {
   return Number(
