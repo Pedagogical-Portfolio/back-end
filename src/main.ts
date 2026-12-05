@@ -25,7 +25,7 @@ async function assertDatabaseIsMigrated(): Promise<void> {
   await client.end();
   if (pending.length > 0) {
     console.error(
-      `Migrations pendentes no banco: ${pending.join(', ')}. Aplique com "npm run db:migrate" (em produção, antes do deploy: OPERATIONS.md).`,
+      `Migrations pendentes no banco: ${pending.join(', ')}. Aplique com "npm run db:migrate" (em produção, antes do deploy: README.md, seção Deploy).`,
     );
     process.exit(1);
   }

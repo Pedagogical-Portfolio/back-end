@@ -104,7 +104,7 @@ async function seed() {
   if (process.env.NODE_ENV === 'production') {
     console.error(
       'Seed de dados fictícios recusado: NODE_ENV=production. ' +
-        'Este script nunca roda em produção — ver OPERATIONS.md.',
+        'Este script nunca roda em produção.',
     );
     process.exit(1);
   }

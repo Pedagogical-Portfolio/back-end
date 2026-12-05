@@ -11,3 +11,7 @@ coverage/
 .env.development
 .env.production
 coverage-e2e/
+.vscode/
+.idea/
+Thumbs.db
+*.dump

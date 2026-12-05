@@ -1,7 +1,7 @@
 # Blueprint do Render (backend). Segredos ficam fora do repositório: os
 # `sync: false` são pedidos no painel ao criar o serviço; os
-# `generateValue: true` o próprio Render gera. Passo a passo em
-# OPERATIONS.md, seção "Deploy".
+# `generateValue: true` o próprio Render gera. Passo a passo no README.md,
+# seção "Deploy".
 services:
   - type: web
     name: portfolio-pedagogico-api
@@ -16,7 +16,7 @@ services:
     startCommand: npm run start:prod
     healthCheckPath: /health
     # Migrations são aplicadas à mão, revisadas, antes do deploy
-    # (OPERATIONS.md, seção 4) — um deploy automático a cada push poderia
+    # (README.md, seção "Deploy") — um deploy automático a cada push poderia
     # subir código que espera uma coluna que ainda não existe.
     autoDeployTrigger: "off"
     envVars:
@@ -38,6 +38,6 @@ services:
         value: portfolio-pedagogico
       - key: MAINTENANCE_MODE
         value: "false"
-      # Proxies do Render na frente da API; conferir depois de cada mudança de infraestrutura (OPERATIONS.md).
+      # Proxies do Render na frente da API; conferir depois de cada mudança de infraestrutura.
       - key: TRUST_PROXY_HOPS
         value: "3"
