@@ -1,98 +1,107 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# SIPED — API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API do SIPED (Sistema Integrado Pedagógico de Educação e Desenvolvimento), um portfólio pedagógico para a Educação Infantil e os anos iniciais do Ensino Fundamental. Projeto de TCC, validado com uma escola-piloto.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+O front-end fica em outro repositório (`front-end`).
 
-## Description
+## Stack
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+NestJS 11, TypeScript, Drizzle ORM e PostgreSQL (Supabase em produção). Testes com Jest e Supertest.
 
-## Project setup
+## Como o sistema se organiza
+
+- **Seis perfis:** Professor, Responsável, Coordenador, Diretor, Pedagogo e Suporte. Cada rota declara quais perfis a acessam (`@Roles` e `RolesGuard`).
+- **Isolamento entre escolas em duas camadas.** A API confere o perfil e a escola do token, e o banco aplica *Row Level Security*: cada requisição autenticada roda numa transação como o papel restrito `app_rls`, com o usuário em `app.user_id`, `app.role` e `app.school_id` (`RlsContextInterceptor`). As políticas estão nas migrations `0028` e seguintes e são testadas contra um Postgres de verdade.
+- **Toda tabela tem RLS ligado.** O teste `src/database/rls-enabled.spec.ts` falha se uma tabela nova ficar de fora.
+- **Auditoria e erros** são gravados por um interceptor e um filtro globais, sem chamada manual nos casos de uso. O diff de dados sensíveis é estrutural (quais campos mudaram), nunca o conteúdo.
+- **Respostas** seguem o envelope `{ data, meta }` e um contrato de erro único (`code`, `message`, `details`, `requestId`). Toda listagem é paginada.
+- **Offline:** registros pedagógicos e conteúdo diário chegam com um `offlineId` gerado no cliente, e a API deduplica o reenvio.
+- **Segurança de acesso:** senha com bcrypt, access token curto com refresh token, limite de requisições por IP e por conta, e bloqueio de login por 15 minutos depois de 5 senhas erradas (os valores são configuráveis por variável de ambiente).
+
+Pastas principais de `src/`: um módulo por área (`students`, `attendance`, `assessments`, `report-cycles`, `announcements`, `support`...), `common/` (guards, interceptors, filtros, utilitários), `auth/` e `database/` (schema, repositórios, migrations e seed).
+
+## Como rodar
+
+Requisitos: Node 22 e Docker.
 
 ```bash
-$ npm install
+# 1. Postgres local, na porta 5433
+docker compose up -d
+
+# 2. Dependências e variáveis de ambiente
+npm install
+cp .env.development.example .env      # no Windows: copy .env.development.example .env
+
+# 3. Banco: migrations e dados fictícios
+npm run setup                          # db:migrate + db:seed
+
+# 4. API em http://localhost:3000 (Swagger em /api/docs)
+npm run start:dev
 ```
 
-## Compile and run the project
+`npm run db:seed` apaga e recria os dados do banco apontado por `DATABASE_URL`. Ele recusa rodar com `NODE_ENV=production`.
+
+### Contas de demonstração
+
+Criadas pelo seed, só para ambiente local:
+
+| Perfil | E-mail | Senha |
+|---|---|---|
+| Coordenador | `coordenador@escola-piloto.dev` | `coordinator123` |
+| Diretor | `diretor@escola-piloto.dev` | `principal123` |
+| Pedagogo | `pedagogo@escola-piloto.dev` | `pedagogue123` |
+| Professor | `professor@escola-piloto.dev` | `teacher123` |
+| Responsável | `responsavel@escola-piloto.dev` | `guardian123` |
+| Suporte | `suporte@plataforma.dev` | `support123` |
+
+## Variáveis de ambiente
+
+Os arquivos `.env.example` (produção) e `.env.development.example` (local) listam todas. Nenhuma credencial vai para o repositório.
+
+| Variável | Para quê |
+|---|---|
+| `DATABASE_URL` | Conexão do aplicativo (em produção, o pooler do Supabase em modo transação) |
+| `DATABASE_URL_DIRECT` | Migrations e `pg_dump` |
+| `DATABASE_URL_TEST` | Banco só dos testes; precisa ser diferente de `DATABASE_URL` |
+| `JWT_SECRET`, `JWT_REFRESH_SECRET` | Assinatura dos tokens |
+| `CORS_ORIGIN` | Origens permitidas, separadas por vírgula, sem barra no final |
+| `TRUST_PROXY_HOPS` | Quantos proxies existem na frente da API (Render: 3); em branco localmente |
+| `LOGIN_MAX_FAILED_ATTEMPTS`, `LOGIN_LOCKOUT_MINUTES`, `LOGIN_FAILURE_WINDOW_MINUTES` | Bloqueio de login (padrão: 5, 15 e 60) |
+| `MAINTENANCE_MODE` | `true` bloqueia tudo, antes de qualquer consulta ao banco |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | Armazenamento de arquivos; em branco, usa o disco local (só desenvolvimento) |
+| `STORAGE_LOCAL_DIR` | Pasta do armazenamento local |
+
+## Testes
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm test                                           # unitários (Jest)
+npm run test:e2e -- --runInBand --forceExit        # integração: API + Postgres de verdade
+npm run test:cov                                   # cobertura
+npx eslint "{src,apps,libs,test}/**/*.ts"          # lint (o script `lint` usa --fix)
 ```
 
-## Run tests
+Os testes de unidade e de integração precisam do Postgres do Docker no ar. Os de integração recriam o banco de teste com o seed a cada execução e cobrem as políticas de RLS com contas de escolas diferentes.
+
+Os testes de interface (Playwright) ficam no repositório do front-end e sobem esta API sozinhos contra o banco de teste, pelo script `npm run ui-test:server`.
+
+## Migrations
+
+O schema é definido em TypeScript (`src/database/schema`). Para mudar:
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm run db:generate    # gera o SQL em src/database/migrations
+npm run db:migrate     # aplica
 ```
 
-## Deployment
+Leia o SQL gerado antes de aplicar. Tabela nova precisa ligar `ENABLE ROW LEVEL SECURITY` e criar as próprias políticas na mesma migration, com um caso em `src/database/rls-policies.spec.ts`. A API **não sobe** se houver migration pendente: ela falha informando o nome.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Deploy
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Produção usa Supabase (banco e Storage) e Render (`render.yaml`), ambos em plano gratuito, sem cartão. O deploy automático está desligado de propósito.
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+1. Faça um `pg_dump` (o plano gratuito do Supabase não tem backup) e aplique as migrations pela sua máquina, com `DATABASE_URL_DIRECT` apontando para o *session pooler* (porta 5432).
+2. Na primeira vez, crie a conta de Suporte com `npm run db:bootstrap-support` e carregue os catálogos com `npm run db:seed-reference`. Nunca rode `db:seed` em produção.
+3. Faça o *Manual Deploy* no Render. As variáveis secretas são digitadas no painel; os segredos de JWT o Render gera.
+4. Depois do backend, faça o deploy do front-end.
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+`GET /health` é usado como health check e pelo serviço externo que mantém a API acordada (o plano gratuito dorme sem uso). `GET /health/db` faz uma consulta, para o Supabase não pausar o projeto por inatividade.
