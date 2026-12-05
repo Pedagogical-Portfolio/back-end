@@ -41,12 +41,14 @@ function buildService(
     findByIdInSchool: jest.fn(),
     updateInSchool: jest
       .fn()
-      .mockImplementation((_schoolId, id, values) =>
+      .mockImplementation((_schoolId: string, id: string, values: object) =>
         Promise.resolve({ id, ...values }),
       ),
     toggleStatus: jest
       .fn()
-      .mockImplementation((id, status) => Promise.resolve({ id, status })),
+      .mockImplementation((id: string, status: string) =>
+        Promise.resolve({ id, status }),
+      ),
     findManyForClassroomInRange: jest.fn().mockResolvedValue([]),
     ...overrides.classContentRepository,
   } as unknown as ClassContentRepository;

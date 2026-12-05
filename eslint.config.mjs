@@ -25,11 +25,18 @@ export default tseslint.config(
     },
   },
   {
+    files: ['**/*.spec.ts', 'test/**/*.ts'],
+    rules: {
+      // Os testes leem os mocks do Jest direto do repositório simulado (`expect(repo.metodo)`).
+      '@typescript-eslint/unbound-method': 'off',
+    },
+  },
+  {
     rules: {
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-floating-promises': 'warn',
       '@typescript-eslint/no-unsafe-argument': 'warn',
-      "prettier/prettier": ["error", { endOfLine: "auto" }],
+      'prettier/prettier': ['error', { endOfLine: 'auto' }],
     },
   },
 );

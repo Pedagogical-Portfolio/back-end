@@ -78,7 +78,7 @@ function buildService(
       ),
     updateInSchool: jest
       .fn()
-      .mockImplementation((_schoolId, id, values) =>
+      .mockImplementation((_schoolId: string, id: string, values: object) =>
         Promise.resolve({ id, ...values }),
       ),
     ...overrides.attendanceRecordRepository,
@@ -297,7 +297,7 @@ describe('AttendanceService.saveDailyAttendance', () => {
       expect.objectContaining({
         presenceStatus: 'absent_justified',
         justification: 'Consulta médica',
-        confirmedAt: expect.any(Date),
+        confirmedAt: expect.any(Date) as Date,
       }),
     );
     expect(attendanceRecordRepository.createInSchool).toHaveBeenCalledWith(
@@ -306,7 +306,7 @@ describe('AttendanceService.saveDailyAttendance', () => {
         studentId: 'student-2',
         presenceStatus: 'present',
         justification: null,
-        confirmedAt: expect.any(Date),
+        confirmedAt: expect.any(Date) as Date,
       }),
     );
   });

@@ -38,11 +38,12 @@ function buildService(
   const dailyLogRepository = {
     createOrGetByOfflineId: jest
       .fn()
-      .mockImplementation((_schoolId, _offlineId, values) =>
-        Promise.resolve({
-          record: { id: 'log-1', ...values },
-          isNew: true,
-        }),
+      .mockImplementation(
+        (_schoolId: string, _offlineId: string, values: object) =>
+          Promise.resolve({
+            record: { id: 'log-1', ...values },
+            isNew: true,
+          }),
       ),
     findManyForStudentsInRange: jest.fn().mockResolvedValue([]),
     findByIdInSchool: jest.fn(),

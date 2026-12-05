@@ -21,17 +21,15 @@ export class AssessmentActionRepository extends DrizzleRepository<
 
   // Sem paginação: catálogo fechado (~40 linhas) que alimenta a matriz inteira.
   findByNetwork(networkId: string): Promise<AssessmentAction[]> {
-    return (
-      this.db
-        .select()
-        .from(assessmentActions)
-        .where(
-          and(
-            eq(assessmentActions.networkId, networkId),
-            eq(assessmentActions.status, 'active'),
-          ),
-        )
-        .orderBy(asc(assessmentActions.displayOrder))
-    );
+    return this.db
+      .select()
+      .from(assessmentActions)
+      .where(
+        and(
+          eq(assessmentActions.networkId, networkId),
+          eq(assessmentActions.status, 'active'),
+        ),
+      )
+      .orderBy(asc(assessmentActions.displayOrder));
   }
 }
